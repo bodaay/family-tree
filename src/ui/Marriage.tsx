@@ -1,11 +1,11 @@
 import { useState } from 'preact/hooks';
-import { set, nameOf, unitOf, canSee, ownKey, viewer, hideApprovers, hideMarriage, type State } from '../data/store';
+import { set, nameOf, unitOf, canSee, ownKey, viewer, hideApprovers, hideMarriage, howSaved, type State } from '../data/store';
 import { nasab, surname, viaMother, type Graph } from '../data/graph';
 import { namedLike } from '../data/names';
 import { parseYear } from '../data/dates';
 import { NEED, TIER_AR, seatOf } from '../data/governance';
 import { marriageMilkWarning } from '../data/milk';
-import { addSpouse, editMarriage, kidsLine, linkKids, marriageText, outsideOnlyIn, removeMarriage, spouseProblem, widowWord, yearsProblem, type Status } from '../data/marriages';
+import { addSpouse, editMarriage, kidsLine, kidsOps, linkKids, marriageText, outsideOnlyIn, removeMarriage, spouseProblem, widowWord, yearsProblem, type Status } from '../data/marriages';
 import type { Cal, Level, MarriagePatch, Year } from '../data/types';
 import { Icon } from './icons';
 import { PersonRow, Seg, lineOf, motherLine, yearShort } from './common';
@@ -314,13 +314,15 @@ export function MarriageSheet({ s, id }: { s: State; id: string }) {
 }
 
 /**
- * Root admin: which of the children are this marriage's, ticked from one list
- * (for a wife added after her children were). Saved directly, as one change.
+ * Which of the children are this marriage's, ticked from one list (for a wife
+ * added after her children were), as one change: the root admin's saved
+ * directly; a key holder's (version 1.39) approved by his key as it is sent
+ * where it covers it, otherwise sent for approval.
  */
 export function KidsSheet({ s, id }: { s: State; id: string }) {
   const g = s.graph;
   const m = g.marriages.find(x => x.id === id)!;
-  const { other, field, kids } = kidsLine(g, m);
+  const { line, other, field, kids } = kidsLine(g, m);
   const mine = (k: string) => g.nodes.get(k)![field] === other;
   const [on, setOn] = useState(() => new Set(kids.filter(mine)));
   const close = () => set({ kidsFor: null });
@@ -331,6 +333,7 @@ export function KidsSheet({ s, id }: { s: State; id: string }) {
     setOn(next);
   };
   const changed = kids.some(k => on.has(k) !== mine(k));
+  const how = howSaved(s, line, changed ? kidsOps(g, m, [...on]) : []);
   const mother = field === 'mother';
   // where each child stands now, when not with this spouse
   const now = (k: string) => {
@@ -376,11 +379,11 @@ export function KidsSheet({ s, id }: { s: State; id: string }) {
           {mother
             ? 'من كانت أمه مسجلة غيرها ينتقل إليها، ومن تُزال علامته تصبح أمه غير مسجلة.'
             : 'من كان أبوه مسجلًا غيره ينتقل إليه، ومن تُزال علامته يصبح أبوه غير مسجل.'}{' '}
-          يُحفظ مباشرة تغييرًا واحدًا في السجل، ويمكن التراجع عنه.
+          تغيير واحد: {how.text}
         </p>
         <div class="foot">
           <button class="btn primary" disabled={!changed} onClick={() => { linkKids(id, [...on]); close(); }}>
-            حفظ
+            {how.now ? 'حفظ' : 'إرسال للاعتماد'}
           </button>
         </div>
       </div>

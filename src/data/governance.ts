@@ -69,13 +69,37 @@ export function seatOf(seats: Seat[], id: string | null): Seat | null {
   return seats.find(s => s.holder === id) ?? null;
 }
 
+/**
+ * The approval rules a request is sent under (`Tx.rules`). 1: until version
+ * 1.39, a line moved or someone with children removed needed both golds of the
+ * branch, and a death two keys. 2 (version 1.39): a gold is to his own branch
+ * what the root admin is to the family, so a gold of the request's branch
+ * approves any of its changes alone; the trunk still needs the platinum and a
+ * gold of each branch. A request keeps the rules it was sent under, so the log
+ * replays as it always did.
+ */
+export const RULES = 2;
+
+/** What a request needs under the rules of version 1.39 and after (`needOf` for one sent before). */
 export const NEED: Record<Level, { tier: Tier; count: number; text: string }> = {
   everyday: { tier: 'silver', count: 1, text: 'فضي واحد' },
-  death: { tier: 'silver', count: 2, text: 'مفتاحان فضيان' },
+  death: { tier: 'silver', count: 2, text: 'مفتاحان فضيان أو ذهبي واحد' },
   sensitive: { tier: 'gold', count: 1, text: 'ذهبي واحد' },
-  critical: { tier: 'gold', count: 2, text: 'الذهبيان معًا' },
+  critical: { tier: 'gold', count: 1, text: 'ذهبي واحد' },
   trunk: { tier: 'platinum', count: 1, text: 'البلاتيني وذهبي من كل فرع' },
 };
+
+/** Under the rules of before version 1.39. */
+const NEED_1: Record<Level, { tier: Tier; count: number; text: string }> = {
+  ...NEED,
+  death: { tier: 'silver', count: 2, text: 'مفتاحان فضيان' },
+  critical: { tier: 'gold', count: 2, text: 'الذهبيان معًا' },
+};
+
+/** What this request needs, under the rules it was sent under. */
+export function needOf(tx: Pick<Tx, 'level' | 'rules'>): { tier: Tier; count: number; text: string } {
+  return ((tx.rules ?? 1) >= 2 ? NEED : NEED_1)[tx.level];
+}
 
 /** The main branch a change lands in. */
 export function branchOf(g: Graph, id: string | undefined | null): string | null {
@@ -102,7 +126,7 @@ export function canApprove(g: Graph, seats: Seat[], persona: string | null, tx: 
   if (tx.approvals.some(a => a.by === persona)) return { ok: false, why: 'اعتمدته مسبقًا' };
   const seat = seatOf(seats, persona);
   if (!seat) return { ok: false, why: 'الاعتماد لحاملي المفاتيح' };
-  const need = NEED[tx.level];
+  const need = needOf(tx);
   if (seat.tier === 'platinum') return { ok: true, override: need.tier !== 'platinum' };
   if (tx.level === 'trunk') {
     const has = tx.approvals.some(a => seatOf(seats, a.by)?.branch === seat.branch);
@@ -116,13 +140,15 @@ export function canApprove(g: Graph, seats: Seat[], persona: string | null, tx: 
 /** Whether a pending change now has every approval it needs. */
 export function isComplete(g: Graph, seats: Seat[], tx: Tx): boolean {
   if (tx.approvals.some(a => a.override)) return true;
-  const need = NEED[tx.level];
+  const need = needOf(tx);
   if (tx.level === 'trunk') {
     const hasPlat = tx.approvals.some(a => seatOf(seats, a.by)?.tier === 'platinum');
     const branches = new Set(tx.approvals.map(a => seatOf(seats, a.by)?.branch).filter(Boolean));
     const withGolds = g.branches.filter(b => seats.some(x => x.tier === 'gold' && x.branch === b));
     return hasPlat && withGolds.every(b => branches.has(b));
   }
+  // since version 1.39, a gold of its branch (the only golds that may approve it) alone, like the root admin
+  if ((tx.rules ?? 1) >= 2 && tx.approvals.some(a => seatOf(seats, a.by)?.tier === 'gold')) return true;
   const ok = tx.approvals.filter(a => {
     const s = seatOf(seats, a.by);
     return s && RANK[s.tier] >= RANK[need.tier];
@@ -158,13 +184,15 @@ const LEVELS: Level[] = ['everyday', 'death', 'sensitive', 'critical', 'trunk'];
  * `linked`: whether someone has (or had) a phone of their own; `seats`: who
  * holds a key (a key holder's death needs more than two silvers).
  */
-export function assess(g: Graph, ops: Op[], linked: (id: string) => boolean = () => false, seats: Seat[] = []): { level: Level; branch: string | null } {
+export function assess(g: Graph, ops: Op[], linked: (id: string) => boolean = () => false, seats: Seat[] = [], rules = RULES): { level: Level; branch: string | null } {
   const homes = new Set<string>();
   let top = 0;
   for (const op of ops) {
     top = Math.max(top, LEVELS.indexOf(opLevel(g, op, ops, linked, seats)));
     const home = opHome(g, op);
     if (home) homes.add(home);
+    // since version 1.39 (one gold is enough in his branch): a line moved into another branch is that branch's too
+    if (rules >= 2) for (const b of movedInto(g, op)) homes.add(b);
   }
   if (homes.size > 1) return { level: 'trunk', branch: null };
   return { level: LEVELS[top], branch: [...homes][0] ?? null };
@@ -186,6 +214,25 @@ function opHome(g: Graph, op: Op): string | null {
   if (!mar) return null;
   const h = node(mar.husband), w = node(mar.wife);
   return (h && !h.external ? h : (w ?? h))?.branch ?? null;
+}
+
+/**
+ * The branch a person's line moves into: a new father in the tree, or a new
+ * mother for one whose line runs through his mother (a daughter's child).
+ */
+function movedInto(g: Graph, op: Op): string[] {
+  if (op.op !== 'updatePerson') return [];
+  const n = g.nodes.get(op.id);
+  if (!n) return [];
+  const out: string[] = [];
+  const to = (id: string | null | undefined) => (id ? g.nodes.get(id) : undefined);
+  const f = 'father' in op.after ? to(op.after.father) : undefined;
+  if (f && !f.external && f.branch) out.push(f.branch);
+  const m = 'mother' in op.after ? to(op.after.mother) : undefined;
+  // the line runs through the mother: before (a daughter's child) or after (no father in the tree)
+  const viaMother = (n.parent && n.parent === n.mother) || ('father' in op.after && !op.after.father);
+  if (m && !m.external && m.branch && viaMother) out.push(m.branch);
+  return out;
 }
 
 /** What one change needs. */

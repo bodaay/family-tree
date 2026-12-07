@@ -249,4 +249,6 @@ export interface Tx {
   declared?: { level: Level; branch: string | null };
   /** Sent by the root admin acting as `by` (design document 1.38; worked out by the replay, never written). */
   via?: boolean;
+  /** The approval rules it was sent under (governance.ts, RULES): none before version 1.39, 2 since. */
+  rules?: number;
 }

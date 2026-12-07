@@ -79,18 +79,17 @@ try {
   ok(/يُحذف فورًا بمفتاحك/.test(m2), 'his key does it: ' + m2);
   ok(await until(async () => !(await has(A, P.C2))), 'removed for everyone');
 
-  // 3. a man with children: his line goes with him; both golds, or the root admin
+  // 3. a man with children: his line goes with him; one gold of the branch (since version 1.39), or the root admin
   ok(await openEdit(M, P.D), "M opens the edit screen of a man with children");
   ok(/وذريته/.test((await delLink(M)) ?? ''), 'it offers removing him and his line');
   const m3 = await pressDelete(M);
-  ok(/الذهبيان معًا/.test(m3) && new RegExp(String(P.dDesc).replace(/\d/g, d => '[' + d + '٠١٢٣٤٥٦٧٨٩'[d] + ']')).test(m3), 'saying both golds approve it, and how many go with him: ' + m3);
+  // since version 1.39 one gold of the branch approves it (both golds before)
+  ok(/ذهبي واحد/.test(m3) && new RegExp(String(P.dDesc).replace(/\d/g, d => '[' + d + '٠١٢٣٤٥٦٧٨٩'[d] + ']')).test(m3), 'saying one gold approves it, and how many go with him: ' + m3);
   let p3 = null;
   ok(await until(async () => !!(p3 = await pending(A, P.D))) && p3.level === 'critical', 'a critical request');
+  ok(await until(async () => { await store(G, m => m.sync()); return store(G, (m, id) => m.getState().txs.some(t => t.id === id && t.status === 'pending'), p3.id); }), 'it reaches the gold');
   await store(G, (m, id) => m.approve(id), p3.id);
-  await wait(3000);
-  ok(await has(A, P.D) && !!(await pending(A, P.D)), "G's key alone is not enough");
-  await store(A, (m, id) => m.approve(id), p3.id);
-  ok(await until(async () => !(await has(A, P.D)) && !(await has(A, P.dKid))), 'the root admin decides: he and his line are gone');
+  ok(await until(async () => { await store(A, m => m.sync()); return !(await has(A, P.D)) && !(await has(A, P.dKid)); }), "G's key alone is enough (since version 1.39): he and his line are gone");
   // undone, it all comes back
   const done = await store(A, (m, d) => m.getState().txs.find(t => t.status === 'approved' && t.ops.some(o => o.op === 'removePerson' && o.person.id === d))?.id, P.D);
   await store(A, (m, id) => m.proposeRevert(id), done);

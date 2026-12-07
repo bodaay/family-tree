@@ -48,10 +48,10 @@ LANE_C=(
   fix-invite-survives writegate-check+ fix-kit-invite fix-weak-device writegate-check+ fix-junk-subject writegate-check+
   fix-lock-invites fix-ux-kit fix-merge-mothers
   death assess selfapprove asks decide mourning genview reach inlaws kinname nodups
-  namesake ladder fcard counts minors scan genspan tabs tap3d kidslink kin-far milk
+  namesake ladder fcard counts minors scan genspan tabs tap3d kidslink kin-far milk gold-branch
 )
 LANE_M1=(years widen hidden selfapprove decide kinname rekey-flow writegate-check+ mar-review-privacy int-old-invites milk writegate-check+)
-LANE_M2=(asks multidev-add writegate-check+ merge-perm-device death inlaws mar-admin alias-review-privacy perm-profile act-as)
+LANE_M2=(asks multidev-add writegate-check+ merge-perm-device death inlaws mar-admin alias-review-privacy perm-profile act-as gold-branch)
 
 # the family the tests were written against
 cp $FIXTURE $TMP/family.json || exit 1

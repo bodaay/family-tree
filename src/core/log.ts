@@ -46,12 +46,14 @@ export interface Envelope {
  * is milk kinship (an older version would leave the records out of a snapshot
  * it writes, and out of a removal or a merge); 6 is the root admin acting as a
  * member (an older version would leave those requests and approvals out, and
- * see a request waiting that is approved).
+ * see a request waiting that is approved); 7 is one gold approving any change
+ * in his branch (an older version would see such a request still waiting, and
+ * would send its own under the rules of before).
  * The server takes no entry from an older format after one from a newer
  * (server/handler.ts), so a page opened before an update cannot write once an
  * updated one has: it is told to update.
  */
-export const APP_FORMAT = 6;
+export const APP_FORMAT = 7;
 /** The server's refusal of an entry written by an older version of the app than the entry before it. */
 export const OLD_APP = 'old app';
 

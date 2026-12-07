@@ -204,11 +204,9 @@ export function kidsLine(g: Graph, m: Marriage): { line: string; other: string; 
  * spouse as their other parent (moving from another wife if need be); those
  * left out who had this spouse are left with none recorded. One change, undone as one.
  */
-export function linkKids(id: string, chosen: string[]) {
-  const g = getState().graph;
-  const m = g.marriages.find(x => x.id === id);
-  if (!m) return null;
-  const { line, other, field, kids } = kidsLine(g, m);
+/** The changes that make exactly these children the marriage's (each a child's mother, or father, set or cleared). */
+export function kidsOps(g: Graph, m: Marriage, chosen: string[]): Op[] {
+  const { other, field, kids } = kidsLine(g, m);
   const pick = new Set(chosen);
   const patch = (v: string | null): PersonPatch => (field === 'mother' ? { mother: v } : { father: v });
   const ops: Op[] = [];
@@ -217,8 +215,17 @@ export function linkKids(id: string, chosen: string[]) {
     const want = pick.has(k) ? other : cur === other ? null : cur;
     if (want !== cur) ops.push({ op: 'updatePerson', id: k, before: patch(cur), after: patch(want) });
   }
+  return ops;
+}
+
+/** Ticks which children are the marriage's: the root admin's directly, a key holder's as a request his key approves where it covers it (version 1.39). */
+export function linkKids(id: string, chosen: string[]) {
+  const g = getState().graph;
+  const m = g.marriages.find(x => x.id === id);
+  if (!m) return null;
+  const ops = kidsOps(g, m, chosen);
   if (!ops.length) return null;
-  return change({ title: 'أبناء ' + names(g, m), subject: line, level: 'everyday', ops }, 'حُفظ');
+  return change({ title: 'أبناء ' + names(g, m), subject: kidsLine(g, m).line, level: 'everyday', ops }, 'حُفظ');
 }
 
 /** Status and years. Divorce or widowhood is sensitive; correcting a year is everyday. */

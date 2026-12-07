@@ -210,6 +210,34 @@ const show = (rs: Routes) => rs.map(r => `${r.term}/${r.deg}${r.top.length ? '@'
   ok(ms / pairs < 20, `the family's shape: ${pairs} pairs in ${ms.toFixed(0)} ms (${many} with more than one blood route)`);
 }
 
+// version 1.39: a gold is to his branch what the root admin is to the family; a request keeps the rules it was sent under
+{
+  const { assess, isComplete, needOf } = await vite.ssrLoadModule('/src/data/governance.ts');
+  const g = family(
+    `B1 m R
+     B2 m R
+     G1 m B1
+     G2 m B1
+     S1 m B1
+     C m G1
+     D m B2`,
+  );
+  const seats = [{ tier: 'gold', branch: 'B1', holder: 'G1' }, { tier: 'gold', branch: 'B1', holder: 'G2' }, { tier: 'silver', branch: 'B1', holder: 'S1' }];
+  const move = [{ op: 'updatePerson', id: 'C', before: { father: 'G1' }, after: { father: 'G2' } }];
+  const req = (level: string, by: string[], rules?: number) => ({ id: 't', at: 0, by: 'S1', title: 't', subject: 'C', level, branch: 'B1', ops: move, status: 'pending', approvals: by.map(b => ({ by: b, at: 0 })), ...(rules ? { rules } : {}) });
+  const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  ok(eq(assess(g, move, () => false, seats, 1), { level: 'critical', branch: 'B1' }), 'rules: moving a line is critical, in its branch');
+  ok(!isComplete(g, seats, req('critical', ['G1'])) && isComplete(g, seats, req('critical', ['G1', 'G2'])), 'rules: a request sent before 1.39 still needs both golds');
+  ok(isComplete(g, seats, req('critical', ['G1'], 2)), 'rules: since 1.39, one gold of the branch');
+  ok(!isComplete(g, seats, req('critical', ['S1'], 2)), 'rules: a silver is not a gold');
+  ok(!isComplete(g, seats, req('death', ['S1'], 2)) && isComplete(g, seats, req('death', ['G1'], 2)) && !isComplete(g, seats, req('death', ['G1'])), 'rules: a death on one gold since 1.39 (two keys before); one silver is not enough');
+  ok(!isComplete(g, seats, req('trunk', ['G1'], 2)), 'rules: the trunk still needs the platinum');
+  ok(needOf({ level: 'critical' }).text === 'الذهبيان معًا' && needOf({ level: 'critical', rules: 2 }).text === 'ذهبي واحد', 'rules: what each needs, as sent');
+  const away = [{ op: 'updatePerson', id: 'C', before: { father: 'G1' }, after: { father: 'D' } }];
+  ok(eq(assess(g, away, () => false, seats, 1), { level: 'critical', branch: 'B1' }), 'rules: a line moved into another branch, as sent before 1.39');
+  ok(eq(assess(g, away, () => false, seats, 2), { level: 'trunk', branch: null }) && eq(assess(g, away, () => false, seats), { level: 'trunk', branch: null }), 'rules: since 1.39 it is that branch\'s too: the trunk');
+}
+
 await vite.close();
 console.log(failed ? `${failed} FAILED` : 'ALL PASSED');
 process.exit(failed ? 1 : 0);

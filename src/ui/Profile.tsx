@@ -1,8 +1,8 @@
-import { set, toast, viewer, canSee, nameOf, proposeRevert, deletePerson, isMinorViewer, canAsk, canAskOps, asksNote, mayWiden, reachFor, revealHidden, type State } from '../data/store';
+import { set, toast, viewer, canSee, nameOf, proposeRevert, deletePerson, isMinorViewer, canAsk, canAskOps, asksNote, mayWiden, reachFor, revealHidden, keyTools, type State } from '../data/store';
 import { titleOf, undoable } from '../data/history';
 import { ancestorsOf, familiesOf, milkKidsOf, milkOf, milkSiblingsOf, opTouches, siblingsOf } from '../data/graph';
 import { removeMilk, setMilkCertain } from '../data/milk';
-import { marriageText, marriageVisible } from '../data/marriages';
+import { kidsLine, marriageText, marriageVisible } from '../data/marriages';
 import { kin, termFor, degreeText, degreeWord, headline, routes } from '../data/kinship';
 import { Icon } from './icons';
 import { Avatar, CalSeg, PersonRow, SeatBadge, YearText, deadMark, genLabel, lineOf, yearShort } from './common';
@@ -205,8 +205,8 @@ export function Profile({ s, id }: { s: State; id: string }) {
               ) : (
                 <small class="nokids">لا أبناء مسجلون</small>
               )}
-              {/* the root admin ticks which children are this marriage's, from one list */}
-              {m && !m.hidden && s.rootAdmin && !s.isSample && !ro && (
+              {/* the root admin, or a key holder in his branch (version 1.39), ticks which children are this marriage's, from one list */}
+              {m && !m.hidden && !ro && keyTools(s, kidsLine(g, m).line) && (
                 <button class="link kidslink" onClick={() => set({ kidsFor: m.id })}>
                   ربط أبناء
                 </button>
@@ -383,6 +383,30 @@ export function Profile({ s, id }: { s: State; id: string }) {
               </button>
             )}
           </div>
+        </section>
+      )}
+
+      {/* a key holder in his own branch (the platinum anywhere): merging and moving, as the root admin (version 1.39) */}
+      {!(s.rootAdmin && !s.isSample) && !n.external && keyTools(s, id) && (
+        <section>
+          <h3>أدوات حامل المفتاح</h3>
+          <div class="card list keytools">
+            <button class="prow" onClick={() => set({ mergeFor: id, mergeWith: null, searchOpen: 'merge' })}>
+              <Icon name="merge" />
+              <span class="pt">
+                <b>دمج مع…</b>
+                <small>إن كان مسجلًا مرتين في الشجرة</small>
+              </span>
+            </button>
+            <button class="prow" onClick={() => set({ moveFor: id, searchOpen: 'move' })}>
+              <Icon name="swap" />
+              <span class="pt">
+                <b>نقل إلى أب آخر</b>
+                <small>إن كان مربوطًا بالأب الخطأ</small>
+              </span>
+            </button>
+          </div>
+          <p class="hint">ما يغطيه مفتاحك يُحفظ فور إرساله، وما عداه يُرسل للاعتماد. وكل تغيير يُسجَّل ويمكن التراجع عنه.</p>
         </section>
       )}
 

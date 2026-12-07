@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
-import { useStore, set, viewer, decides, nameOf, endActing, type Tab } from './data/store';
+import { useStore, set, viewer, decides, nameOf, endActing, keyTools, type Tab } from './data/store';
+import { kidsLine } from './data/marriages';
 import { canApprove } from './data/governance';
 import { Icon } from './ui/icons';
 import { themeOf } from './ui/common';
@@ -120,7 +121,7 @@ export function App() {
       {s.spouseFor && s.graph.nodes.has(s.spouseFor) && <SpouseSheet s={s} id={s.spouseFor} />}
       {s.milkFor && s.graph.nodes.has(s.milkFor) && <MilkSheet s={s} id={s.milkFor} />}
       {s.marriageFor && s.graph.marriages.some(m => m.id === s.marriageFor) && <MarriageSheet s={s} id={s.marriageFor} />}
-      {s.kidsFor && s.rootAdmin && s.graph.marriages.some(m => m.id === s.kidsFor) && <KidsSheet s={s} id={s.kidsFor} />}
+      {s.kidsFor && s.graph.marriages.some(m => m.id === s.kidsFor && keyTools(s, kidsLine(s.graph, m).line)) && <KidsSheet s={s} id={s.kidsFor} />}
       <KitOverlay s={s} />
       {/* under the search: «اختيار شخص آخر…» opens the search over it */}
       {s.exportFor && s.graph.nodes.has(s.exportFor.from) && <ExportSheet s={s} />}

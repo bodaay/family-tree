@@ -106,6 +106,8 @@ const valid: Payload[] = [
   { type: 'as', person: 'p2', p: { type: 'propose', tx: tx([]) } },
   { type: 'as', person: 'p2', p: { type: 'approve', txId: 'tx-1', by: 'p2' } },
   { type: 'as', person: 'p2', p: { type: 'reject', txId: 'tx-1', by: 'p2' } },
+  // the approval rules a request was sent under (version 1.39)
+  { type: 'propose', tx: { ...tx([]), rules: 2 } },
 ];
 
 // what anyone holding the key could write instead
@@ -120,6 +122,9 @@ const junk: unknown[] = [
   { type: 'propose', tx: null },
   { type: 'propose', tx: { ...tx([]), ops: 'all' } },
   { type: 'propose', tx: { ...tx([]), level: 'everything' } },
+  { type: 'propose', tx: { ...tx([]), rules: 'two' } },
+  { type: 'propose', tx: { ...tx([]), rules: 0 } },
+  { type: 'propose', tx: { ...tx([]), rules: 1.5 } },
   { type: 'propose', tx: { ...tx([]), title: { x: 1 } } },
   { type: 'propose', tx: { ...tx([]), by: 5 } },
   { type: 'propose', tx: tx([{ op: 'addPerson', person: { id: 'x', name: 99, sex: 'm' } } as unknown as Op]) },

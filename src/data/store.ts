@@ -10,7 +10,7 @@ import { keyFor, openDetails, openYears, sealFor } from '../core/personkeys.ts';
 import { mergeOps, mergeProblem } from './merge';
 import { fromRaw } from './load';
 import { THIS_YEAR } from './dates';
-import { applySeatAct, assess, asksAbout, canApprove, isComplete, isMinor, branchOf, mainBranchProblem, mayAsk, validSeats } from './governance';
+import { applySeatAct, assess, asksAbout, canApprove, isComplete, isMinor, branchOf, mainBranchProblem, mayAsk, seatOf, validSeats, NEED, RULES } from './governance';
 import { degreeWord, kin } from './kinship';
 import { AS_TYPES, type Payload } from '../core/log.ts';
 import type { FontKey } from '../font';
@@ -788,7 +788,7 @@ function replay(items: Item[], strict: boolean, keys?: Held): Replayed | null {
       const { closed: _c, direct: _d, rejectedBy: _r, rejectedVia: _rv, byAdmin: _a, declared: _x, via: _v, ...asked } = p.tx;
       // its level and branch are worked out here from its changes, never as its sender wrote them
       const owners = new Set(book.ever.values());
-      const { level, branch } = assess(graph!, asked.ops, id => owners.has(id), seats);
+      const { level, branch } = assess(graph!, asked.ops, id => owners.has(id), seats, asked.rules ?? 1);
       const tx: Tx = { ...asked, level, branch, status: 'pending', approvals: [] };
       if (level !== asked.level || branch !== asked.branch) tx.declared = { level: asked.level, branch: asked.branch };
       if (actor) tx.via = true;
@@ -1206,6 +1206,9 @@ export function canSee(s: State, id: string): boolean {
   if (v && v === id) return true;
   // opened with no connection: the male line and the family's structure only (women's details show only online)
   if (s.kept) return false;
+  // a gold of her main branch, as the root admin (version 1.39)
+  const seat = v ? seatOf(s.seats, v) : null;
+  if (seat?.tier === 'gold' && seat.branch && seat.branch === n.branch) return true;
   // the family's degree, or hers when she has widened it; anyone she names
   const own = s.own.get(id);
   const lim = reachOf(s.reach, own);
@@ -1325,6 +1328,23 @@ export function canAsk(s: State, id: string): boolean {
   return !v || asksAbout(s.graph, s.seats, s.asks, v, id);
 }
 
+/**
+ * Whether this phone uses the root admin's tools on this person: merging two
+ * records, moving to another father, ticking a marriage's children (version
+ * 1.39). The root admin anywhere; a key holder in his own main branch, the
+ * platinum anywhere, for those whose details his phone opens. What his key
+ * covers is saved as it is sent; the rest goes for approval.
+ */
+export function keyTools(s: State, id: string): boolean {
+  if (s.rootAdmin && !s.isSample) return true;
+  const n = s.graph.nodes.get(id);
+  const v = viewer(s);
+  if (!n || n.familyRoot || !v || s.guest || isMinorViewer(s)) return false;
+  const seat = seatOf(s.seats, v);
+  if (!seat || (seat.tier !== 'platinum' && (!n.branch || n.branch !== seat.branch))) return false;
+  return canSee(s, id) && canAsk(s, id);
+}
+
 /** Whether this phone may send a request with these changes (an undo, say). */
 export function canAskOps(s: State, ops: Op[]): boolean {
   if (s.rootAdmin && !s.isSample) return true;
@@ -1378,6 +1398,7 @@ export function propose(opts: Change, done = 'أُرسل الطلب للاعتم
     status: 'pending',
     approvals: [],
     revertOf: opts.revertOf,
+    rules: RULES,
   };
   // a key that may approve the request approves it as it is sent: what the
   // sender's own key covers waits for no one (and reaches no one else)
@@ -1404,10 +1425,27 @@ export function propose(opts: Change, done = 'أُرسل الطلب للاعتم
 export function ownKey(s: State, subject: string, level: Level): 'done' | 'one' | null {
   const by = viewer(s);
   if (!by || (s.rootAdmin && !s.isSample)) return null;
-  const tx: Tx = { id: '', at: 0, by, title: '', subject, level, branch: branchOf(s.graph, subject), ops: [], status: 'pending', approvals: [] };
+  const tx: Tx = { id: '', at: 0, by, title: '', subject, level, branch: branchOf(s.graph, subject), ops: [], status: 'pending', approvals: [], rules: RULES };
   const c = canApprove(s.graph, s.seats, by, tx);
   if (!c.ok) return null;
   return isComplete(s.graph, s.seats, { ...tx, approvals: [{ by, at: 0, override: c.override }] }) ? 'done' : 'one';
+}
+
+/**
+ * How a change from this phone would be saved, as a line to show before it is
+ * sent: directly (the root admin), at once with the sender's own key, or as a
+ * request, and whose approval it waits for.
+ */
+export function howSaved(s: State, subject: string, ops: Op[]): { now: boolean; text: string } {
+  const tail = 'ويُسجَّل في السجل ويمكن التراجع عنه.';
+  if (s.rootAdmin && !s.isSample) return { now: true, text: 'يُحفظ مباشرة لأنك مشرف العائلة، ' + tail };
+  const { level, branch } = assess(s.graph, ops, x => s.linked.has(x), s.seats);
+  const own = ownKey(s, subject, level);
+  const where = branch ? ' من فرع ' + (s.graph.nodes.get(branch)?.name ?? '') : '';
+  if (own === 'done') return { now: true, text: 'يُعتمد بمفتاحك ويُحفظ فور إرساله، ' + tail };
+  if (own === 'one') return { now: false, text: `يُرسل ومعه اعتمادك، وينتظر اعتمادًا آخر من ${NEED[level].text}${where}. ${tail}` };
+  if (level === 'trunk') return { now: false, text: `يُرسل كطلب يعتمده ${NEED.trunk.text}، أو مشرف العائلة. ${tail}` };
+  return { now: false, text: `يُرسل كطلب يعتمده ${NEED[level].text}${where}، أو حامل المفتاح البلاتيني، أو مشرف العائلة. ${tail}` };
 }
 
 /** The root admin decides a request alone, at once: while the keys are being handed out, nobody else could. */
@@ -1469,7 +1507,7 @@ export function proposeRevert(txId: string) {
 }
 
 /** `reveal`: hidden marriages this change puts into the tree (data/hidden.ts); any other is kept out of it. */
-type Change = { title: string; subject: string; level: Level; ops: Op[]; revertOf?: string; reveal?: string[] };
+export type Change = { title: string; subject: string; level: Level; ops: Op[]; revertOf?: string; reveal?: string[] };
 
 /** The root admin's change takes effect at once; anyone else's is a request for approval. */
 export function change(opts: Change, done?: string): Tx | true | null {
@@ -1628,7 +1666,13 @@ function readershipOf(r: Replayed): Readership {
     invites: r.invites,
     guests: [...r.guests.filter(x => x.status === 'pending').map(x => x.key), ...r.guestDevices.keys()],
     own: r.own,
+    golds: goldsOf(r.seats),
   };
+}
+
+/** Gold holders and their main branch: a gold sees his branch's women as the root admin does (version 1.39). */
+function goldsOf(seats: Seat[]): Map<string, string> {
+  return new Map(seats.flatMap(x => (x.tier === 'gold' && x.branch ? [[x.holder, x.branch] as [string, string]] : [])));
 }
 
 /**
@@ -2054,26 +2098,38 @@ export function recordDeath(id: string, death: Year | null) {
   return change({ title: 'وفاة: ' + n.name, subject: id, level: 'death', ops: [{ op: 'updatePerson', id, before, after }, ...widowed] }, 'سُجّلت الوفاة');
 }
 
-/** Root admin: two records of one person become one, in a single change that can be undone. */
+/**
+ * Two records of one person become one, in a single change that can be undone:
+ * the root admin's directly; a key holder's (version 1.39) as a request, which
+ * his key approves as it is sent where it covers it.
+ */
 export async function mergePeople(keep: string, drop: string) {
   const why = mergeProblem(state, keep, drop);
   if (why) return toast(why);
   const a = state.graph.nodes.get(keep)!, b = state.graph.nodes.get(drop)!;
   const title = a.name === b.name ? 'دمج سجلين: ' + a.name : `دمج: ${b.name} في ${a.name}`;
-  const ok = await adminEdit({ title, subject: keep, level: 'sensitive', ops: mergeOps(state.graph, keep, drop) }, 'دُمج السجلان');
+  const opts: Change = { title, subject: keep, level: 'sensitive', ops: mergeOps(state.graph, keep, drop) };
+  const ok = state.rootAdmin && !state.isSample ? await adminEdit(opts, 'دُمج السجلان') : !!propose(opts);
   if (ok) set({ mergeFor: null, mergeWith: null, profile: keep, focus: state.focus === drop ? keep : state.focus });
 }
 
-/** Root admin: put a person under another father, or under a daughter of the family. */
-export function movePerson(id: string, to: string) {
-  const g = state.graph;
+/** The change that puts a person under another father, or under a daughter of the family; or why it cannot be made. */
+export function moveChange(id: string, to: string, g: Graph = state.graph): Change | string {
   for (let p: string | null = to; p; p = g.nodes.get(p)!.parent) {
-    if (p === id) return toast('لا يمكن نقله تحت أحد أبنائه');
+    if (p === id) return 'لا يمكن نقله تحت أحد أبنائه';
   }
   const n = g.nodes.get(id)!, t = g.nodes.get(to)!;
   const after: PersonPatch = t.sex === 'm' ? { father: to, mother: null } : { mother: to, father: null };
   const before: PersonPatch = { father: n.father ?? null, mother: n.mother ?? null };
-  void adminEdit({ title: `نقل: ${n.name} تحت ${t.name}`, subject: id, level: 'everyday', ops: [{ op: 'updatePerson', id, before, after }] }, 'نُقل ' + n.name);
+  return { title: `نقل: ${n.name} تحت ${t.name}`, subject: id, level: 'everyday', ops: [{ op: 'updatePerson', id, before, after }] };
+}
+
+/** Puts a person under another father: the root admin's directly; a key holder's (version 1.39) as a request his key approves where it covers it. */
+export function movePerson(id: string, to: string) {
+  const c = moveChange(id, to);
+  if (typeof c === 'string') return toast(c);
+  if (state.rootAdmin && !state.isSample) void adminEdit(c, 'نُقل ' + state.graph.nodes.get(id)!.name);
+  else propose(c);
 }
 
 /** Root admin: remove a person, and their descendants with them if asked. */

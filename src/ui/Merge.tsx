@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { set, mergePeople, type State } from '../data/store';
+import { set, mergePeople, howSaved, type State } from '../data/store';
 import { mergeOps, mergeProblem } from '../data/merge';
 import { aliasesOf } from '../data/names';
 import type { Alias } from '../data/types';
@@ -9,7 +9,11 @@ import { PersonRow, Sheet } from './common';
 const FILLED: Record<string, string> = { birth: 'الميلاد', death: 'الوفاة', deceased: 'الوفاة', father: 'الأب', mother: 'الأم' };
 const moving = (n: number) => (n === 1 ? 'واحد، ينتقل' : n === 2 ? 'اثنان، ينتقلان' : n + '، ينتقلون') + ' إلى السجل الباقي';
 
-/** Root admin: one person entered twice. One record stays and takes the other's children and names. */
+/**
+ * One person entered twice. One record stays and takes the other's children
+ * and names: the root admin's merge is saved directly; a key holder's (version
+ * 1.39) is approved by his key as it is sent where it covers it.
+ */
 export function MergeSheet({ s, a, b }: { s: State; a: string; b: string }) {
   const [swapped, setSwapped] = useState(false);
   const keep = swapped ? b : a;
@@ -24,6 +28,7 @@ export function MergeSheet({ s, a, b }: { s: State; a: string; b: string }) {
   const after = self?.op === 'updatePerson' ? self.after : {};
   const names = ((after.aliases ?? []) as Alias[]).slice(aliasesOf(g.nodes.get(keep)).length);
   const filled = [...new Set(Object.keys(after).filter(k => FILLED[k]).map(k => FILLED[k]))];
+  const how = howSaved(s, keep, ops);
   return (
     <Sheet title="دمج سجلين" onClose={close} cls="merge">
       <p class="hint">لشخص واحد سُجّل مرتين. يبقى سجل واحد ويأخذ أبناء الآخر وأسماءه، ويُحذف الآخر.</p>
@@ -64,9 +69,9 @@ export function MergeSheet({ s, a, b }: { s: State; a: string; b: string }) {
           )}
         </div>
       )}
-      <p class="hint">يُحفظ مباشرة تغييرًا واحدًا لأنك مشرف العائلة، ويمكن التراجع عنه من السجل فيعود السجلان كما كانا.</p>
+      <p class="hint">تغيير واحد: {how.text} والتراجع يعيد السجلين كما كانا.</p>
       <button class="btn primary wide" disabled={!!why} onClick={() => void mergePeople(keep, drop)}>
-        <Icon name="merge" size={18} /> دمج
+        <Icon name="merge" size={18} /> {how.now ? 'دمج' : 'إرسال الدمج للاعتماد'}
       </button>
     </Sheet>
   );

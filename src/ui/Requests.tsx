@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { set, approve, reject, viewer, nameOf, proposeRevert, isMinorViewer, decides, canAskOps, decideHidden, revealHidden, type State } from '../data/store';
 import type { Hidden } from '../data/hidden';
 import { byWho, titleOf, undoable } from '../data/history';
-import { canApprove, approversFor, NEED, seatOf, TIER_AR } from '../data/governance';
+import { canApprove, approversFor, needOf, seatOf, TIER_AR } from '../data/governance';
 import type { Tx } from '../data/types';
 import { Icon } from './icons';
 import { Avatar, SeatBadge, Seg } from './common';
@@ -163,7 +163,7 @@ function Card({ s, t }: { s: State; t: Tx }) {
   const v = viewer(s);
   const admin = decides(s);
   const c = admin ? { ok: true, override: false } : canApprove(s.graph, s.seats, v, t);
-  const need = NEED[t.level];
+  const need = needOf(t);
   const branch = t.branch ? s.graph.nodes.get(t.branch)?.name : null;
   const eligible = approversFor(s.graph, s.seats, t).slice(0, 4);
   return (

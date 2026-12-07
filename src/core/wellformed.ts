@@ -89,7 +89,8 @@ const tx = (x: unknown) =>
   (x.branch === undefined || strOrNull(x.branch)) &&
   Array.isArray(x.ops) &&
   x.ops.every(op) &&
-  optStr(x.revertOf);
+  optStr(x.revertOf) &&
+  (x.rules === undefined || (Number.isInteger(x.rules) && (x.rules as number) >= 1 && (x.rules as number) <= 99));
 
 const TIERS = new Set(['platinum', 'gold', 'silver']);
 function adminAct(x: unknown): boolean {

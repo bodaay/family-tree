@@ -144,6 +144,8 @@ export interface Readership {
   guests: string[];
   /** women whose details are seen wider than the family's rule */
   own: Map<string, Own>;
+  /** gold holders and their main branch: each holds every woman's key there (version 1.39) */
+  golds?: Map<string, string>;
 }
 
 /** The degree a woman's details reach: the family's, or hers when wider (null: everyone). */
@@ -154,11 +156,13 @@ export function reachOf(reach: number | null, own: Own | undefined): number | nu
 
 /**
  * Whether this person may hold this woman's key: herself, her relatives within
- * the family's reach (or hers, when wider), anyone she names, or someone who
- * sees everyone.
+ * the family's reach (or hers, when wider), anyone she names, someone who sees
+ * everyone, or a gold of her main branch (since version 1.39).
  */
 export function mayRead(g: Graph, r: Readership, person: string, woman: string): boolean {
   if (person === woman || r.viewAll.has(person)) return true;
+  const gold = r.golds?.get(person);
+  if (gold && g.nodes.get(woman)?.branch === gold) return true;
   const own = r.own.get(woman);
   const lim = reachOf(r.reach, own);
   if (lim === null || own?.people.includes(person)) return true;

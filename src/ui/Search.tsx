@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { set, canSee, nameOf, unitOf, appoint, linkSelf, createInvite, setViewAll, movePerson, widen, type State } from '../data/store';
+import { set, canSee, nameOf, unitOf, appoint, linkSelf, createInvite, setViewAll, movePerson, moveChange, howSaved, widen, type State } from '../data/store';
 import { seatOf, seatProblem, TIER_AR } from '../data/governance';
 import { nasab } from '../data/graph';
 import { aliasesOf, keysOf, matchWords, nameWords, searchChains } from '../data/names';
@@ -110,7 +110,10 @@ export function Search({ s }: { s: State }) {
     } else if (mode === 'move' && s.moveFor) {
       const who = s.graph.nodes.get(s.moveFor)!;
       set({ searchOpen: false, moveFor: null });
-      if (id !== s.moveFor && confirm(`نقل ${who.name} ليكون من أبناء ${s.graph.nodes.get(id)!.name}؟`)) movePerson(who.id, id);
+      const c = id !== s.moveFor ? moveChange(who.id, id, s.graph) : null;
+      // how it is saved: directly (the root admin), with a key holder's own key, or as a request (version 1.39)
+      const how = c && typeof c !== 'string' ? ' ' + howSaved(s, who.id, c.ops).text : '';
+      if (c && confirm(`نقل ${nameOf(s, who.id)} ليكون من أبناء ${nameOf(s, id)}؟${how}`)) movePerson(who.id, id);
     } else if (mode === 'merge') {
       set({ searchOpen: false, mergeWith: id });
     } else if (mode === 'line') {
