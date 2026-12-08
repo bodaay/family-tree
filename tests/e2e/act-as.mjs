@@ -118,6 +118,14 @@ await run(async () => {
   await st(A, (m, id) => m.set({ profile: id }), M);
   await wait(1200);
   check(await A.evaluate(() => !document.querySelector('.page.profile section.perms')), 'no permissions sheet on profiles while acting');
+  // G's gold tools in his branch (version 1.40): the root admin's rows, in «أدوات حامل المفتاح», never «أدوات المشرف»
+  const kt = await A.evaluate(() => {
+    const h = [...document.querySelectorAll('.page.profile section h3')].map(x => x.textContent);
+    const rows = [...document.querySelectorAll('.page.profile .card.keytools .prow b')].map(b => b.textContent);
+    const del = document.querySelector('.page.profile .prow.delrow');
+    return { admin: h.includes('أدوات المشرف'), rows: rows.join('|'), off: !!del?.disabled };
+  });
+  check(!kt.admin && kt.rows === 'تعديل البيانات|دمج مع…|نقل إلى أب آخر|حذف من الشجرة' && kt.off, 'acting as G: a profile in his branch has his tools, as on his phone (M has a phone, so removing him is closed)', JSON.stringify(kt));
   await st(A, m => m.set({ profile: null }));
   const hidden = await st(A, (m, far) => far.filter(id => !m.canSee(m.getState(), id)).length, pick.far);
   check(hidden > 0, 'women G may not see are hidden, as on his phone · ' + hidden + ' of ' + pick.far.length);

@@ -1,4 +1,4 @@
-import { set, toast, viewer, canSee, nameOf, proposeRevert, deletePerson, isMinorViewer, canAsk, canAskOps, asksNote, mayWiden, reachFor, revealHidden, keyTools, type State } from '../data/store';
+import { set, toast, viewer, canSee, nameOf, proposeRevert, deletePerson, isMinorViewer, canAsk, canAskOps, asksNote, mayWiden, reachFor, revealHidden, keyTools, askDelete, deleteProblem, deleteHow, outOfBranch, type State } from '../data/store';
 import { titleOf, undoable } from '../data/history';
 import { ancestorsOf, familiesOf, milkKidsOf, milkOf, milkSiblingsOf, opTouches, siblingsOf } from '../data/graph';
 import { removeMilk, setMilkCertain } from '../data/milk';
@@ -386,11 +386,20 @@ export function Profile({ s, id }: { s: State; id: string }) {
         </section>
       )}
 
-      {/* a key holder in his own branch (the platinum anywhere): merging and moving, as the root admin (version 1.39) */}
+      {/* a key holder in his own branch (the platinum anywhere): the root admin's tools, row for row (versions 1.39, 1.40) */}
       {!(s.rootAdmin && !s.isSample) && !n.external && keyTools(s, id) && (
         <section>
           <h3>أدوات حامل المفتاح</h3>
           <div class="card list keytools">
+            {canEdit && (
+              <button class="prow" onClick={() => set({ editFor: id })}>
+                <Icon name="user" />
+                <span class="pt">
+                  <b>تعديل البيانات</b>
+                  <small>الاسم، الأسماء الأخرى، الميلاد، الوفاة، الارتباط</small>
+                </span>
+              </button>
+            )}
             <button class="prow" onClick={() => set({ mergeFor: id, mergeWith: null, searchOpen: 'merge' })}>
               <Icon name="merge" />
               <span class="pt">
@@ -405,10 +414,45 @@ export function Profile({ s, id }: { s: State; id: string }) {
                 <small>إن كان مربوطًا بالأب الخطأ</small>
               </span>
             </button>
+            {(() => {
+              // shown even when it may not be removed from here, with why (someone in the line holds a key, a phone or an invite: the root admin removes them)
+              const why = deleteProblem(s, id);
+              const desc = n.desc;
+              const kin = n.sex === 'f' ? 'ذريتها' : 'ذريته';
+              return (
+                <button
+                  class="prow delrow"
+                  disabled={!!why}
+                  onClick={() => {
+                    const how = deleteHow(s, id);
+                    if (confirm(`حذف ${n.name}${desc ? ` و${desc} من ${kin}` : ''} من الشجرة؟ ${how.text}`)) {
+                      askDelete(id);
+                      if (how.now) set({ profile: null, focus: null });
+                    }
+                  }}
+                >
+                  <Icon name="x" />
+                  <span class="pt">
+                    <b class={why ? '' : 'danger'}>حذف من الشجرة</b>
+                    <small>{why ?? (desc ? `مع ${kin} (${desc})` : 'يمكن التراجع عنه')}</small>
+                  </span>
+                </button>
+              );
+            })()}
           </div>
           <p class="hint">ما يغطيه مفتاحك يُحفظ فور إرساله، وما عداه يُرسل للاعتماد. وكل تغيير يُسجَّل ويمكن التراجع عنه.</p>
         </section>
       )}
+      {/* a gold or silver outside his own branch: why his tools are not here (version 1.40) */}
+      {(() => {
+        const mine = outOfBranch(s, id);
+        return mine ? (
+          <section>
+            <h3>أدوات حامل المفتاح</h3>
+            <p class="hint keyout">{`أدواتك لفرع ${mine}؛ و${n.branch ? `${n.sex === 'f' ? 'هذه' : 'هذا'} من فرع ${g.nodes.get(n.branch)?.name ?? ''}` : `${n.sex === 'f' ? 'هذه' : 'هذا'} من الجذع`}.`}</p>
+          </section>
+        ) : null;
+      })()}
 
       {s.rootAdmin && !s.isSample && (
         <section>

@@ -104,10 +104,14 @@ Five tabs: الشجرة (the tree), القرابة (relations), الطلبات (
   with children removed, a death (both golds, or two keys, before). A request
   carries the rules it was sent under (`rules: 2`), so one sent before keeps the
   old rule and the log replays as it did; a line moved into another branch counts
-  in both, so it needs the trunk. Key holders get «ربط أبناء», «دمج مع…» and
-  «نقل إلى أب آخر» in their own branch (the platinum anywhere), saved at once where
-  their key covers the change, otherwise sent for approval. A gold holds the keys
-  of every woman of his main branch, handed over by the root admin's phone.
+  in both, so it needs the trunk. Key holders get «ربط أبناء» and, on a profile,
+  «أدوات حامل المفتاح» with the rows of «أدوات المشرف» (version 1.40): «تعديل
+  البيانات», «دمج مع…», «نقل إلى أب آخر» and «حذف من الشجرة», in their own branch
+  (the platinum anywhere), saved at once where their key covers the change,
+  otherwise sent for approval. Removing someone whose line holds a key, a phone or
+  an open invite stays the root admin's: that row shows closed, with why. Outside
+  his branch a note says his tools are for his own. A gold holds the keys of every
+  woman of his main branch, handed over by the root admin's phone.
 
 ## Who gets in
 
@@ -469,7 +473,7 @@ Run both kinds before every release.
 - **Browser tests**: `npm run test:e2e` runs `tests/e2e`, 81 scripts that drive the
   system's Chrome (Puppeteer) as the phones of the root admin, key holders, members
   and guests, each on a fresh local family: three lanes side by side, then two on a
-  family moved to per-person keys. About 40 minutes and 2,598 checks; one line
+  family moved to per-person keys. About 40 minutes and 2,610 checks; one line
   per script, then `ALL PASSED` or the number that failed.
   - `npm run test:e2e -- name [name ...]` runs some; `MOVE=1` runs them on a moved
     family. `CHROME=` points at another Chrome.

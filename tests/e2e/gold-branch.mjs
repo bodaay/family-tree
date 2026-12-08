@@ -1,6 +1,9 @@
 // A gold is to his own main branch what the root admin is to the family
 // (design document 1.39). In his branch he gets the root admin's tools
-// («ربط أبناء», «دمج مع…», «نقل إلى أب آخر»), and his key alone saves any of its
+// («ربط أبناء»; and since 1.40 «أدوات حامل المفتاح» row for row as «أدوات
+// المشرف»: «تعديل البيانات», «دمج مع…», «نقل إلى أب آخر», «حذف من الشجرة», the
+// last shown with why when the root admin alone may remove them; outside his
+// branch, a note saying his tools are for his own), and his key alone saves any of its
 // changes: a line moved, someone with children removed, a death. A line moved
 // into another branch needs the trunk. A request sent before 1.39 keeps the old
 // rule (both golds), so the log replays as it did. A silver gets the tools too,
@@ -40,7 +43,12 @@ const invite = async (A, id) => {
 };
 const profileTools = (p, id) => store(p, (m, id) => m.set({ profile: id }), id).then(() => wait(800)).then(() => p.evaluate(() => {
   const sec = [...document.querySelectorAll('.page.profile section')].find(x => x.querySelector('h3')?.textContent === 'أدوات حامل المفتاح');
-  return { tools: !!sec, rows: sec ? [...sec.querySelectorAll('.prow b')].map(b => b.textContent) : [], kidslink: [...document.querySelectorAll('.page.profile button.link')].some(b => b.textContent.includes('ربط أبناء')) };
+  const del = sec?.querySelector('.prow.delrow');
+  return {
+    tools: !!sec?.querySelector('.card.keytools'), rows: sec ? [...sec.querySelectorAll('.prow b')].map(b => b.textContent) : [],
+    out: sec?.querySelector('.keyout')?.textContent ?? null, del: del ? { off: del.disabled, why: del.querySelector('small')?.textContent ?? '' } : null,
+    kidslink: [...document.querySelectorAll('.page.profile button.link')].some(b => b.textContent.includes('ربط أبناء')),
+  };
 }));
 try {
   await t.launch();
@@ -95,10 +103,15 @@ try {
   await seat(A, 'gold', C.branch, C.gold);
   ok(await until(() => store(G, m => m.getState().seats.some(x => x.tier === 'gold'))), 'he now holds a gold key in his branch');
   x = await profileTools(G, P.leaves[0]);
-  ok(x.tools && x.rows.includes('دمج مع…') && x.rows.includes('نقل إلى أب آخر'), 'a profile in his branch has «أدوات حامل المفتاح»: merge and move · ' + x.rows.join('، '));
+  ok(x.tools && x.rows.join('|') === 'تعديل البيانات|دمج مع…|نقل إلى أب آخر|حذف من الشجرة', 'a profile in his branch has «أدوات حامل المفتاح», the root admin\'s rows: edit, merge, move, remove · ' + x.rows.join('، '));
+  ok(x.del && !x.del.off && !x.out, 'removing is open there');
+  // someone with a phone: the row is there, closed, saying who removes them
+  x = await profileTools(G, C.silver);
+  ok(x.tools && x.del?.off && x.del.why.includes('مشرف العائلة'), 'on someone with a phone, «حذف من الشجرة» is shown closed, with why · ' + x.del?.why);
   if (shots) { await G.evaluate(() => [...document.querySelectorAll('.page.profile section')].find(x => x.querySelector('h3')?.textContent === 'أدوات حامل المفتاح')?.scrollIntoView({ block: 'center' })); await wait(2500); await G.screenshot({ path: shots + '/gold-tools.png' }); }
   x = await profileTools(G, P.away);
-  ok(!x.tools, 'not on a profile in another branch');
+  ok(!x.tools && x.out?.includes('أدواتك لفرع') && x.out.includes('من فرع'), 'not on a profile in another branch, where a note says his tools are for his own · ' + x.out);
+  if (shots) { await G.evaluate(() => document.querySelector('.keyout')?.scrollIntoView({ block: 'center' })); await wait(1500); await G.screenshot({ path: shots + '/gold-out.png' }); }
 
   // 3. «ربط أبناء»: the root admin adds a wife from outside to a father of several; the gold ticks two of his children
   const F = P.fathers[0];
@@ -146,8 +159,12 @@ try {
   // 7. removing someone with children (critical): his key alone
   const lv = await store(G, (m, id) => m.deleteLevel(m.getState(), id), P.parent);
   ok(lv.level === 'critical' && lv.own === 'done', 'removing a man with children: critical, and his key covers it · ' + JSON.stringify(lv));
-  await store(G, (m, id) => m.askDelete(id), P.parent);
+  x = await profileTools(G, P.parent);
+  ok(x.del && !x.del.off && x.del.why.includes('مع ذريته'), 'his row says his children go with him · ' + x.del?.why);
+  await G.evaluate(() => document.querySelector('.page.profile .prow.delrow')?.scrollIntoView({ block: 'center' })); await wait(400);
+  ok(await click(G, 'حذف من الشجرة', '.page.profile .prow.delrow', 1500), 'he presses «حذف من الشجرة» in «أدوات حامل المفتاح»');
   ok(await until(async () => { await store(A, m => m.sync()); return store(A, (m, id) => !m.getState().graph.nodes.has(id), P.parent); }), 'removed, with his children, on the root admin\'s phone');
+  ok(await store(G, m => m.getState().profile === null), 'and his phone leaves the profile of someone no longer in the tree');
 
   // 8. a death: his key alone (two keys before)
   await store(G, (m, id) => m.recordDeath(id, null), L3);

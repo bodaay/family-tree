@@ -2220,6 +2220,25 @@ export function deleteLevel(s: State, id: string): { level: Level; own: 'done' |
 }
 
 /** A request to remove someone and their descendants, sent like any other: what the sender's own key covers is done at once. */
+/** How removing someone (and their descendants) would be saved from this phone, as «أدوات حامل المفتاح» says before it is sent (version 1.40). */
+export function deleteHow(s: State, id: string): { now: boolean; text: string } {
+  return howSaved(s, id, removal(id).ops);
+}
+
+/**
+ * A gold or silver holder looking at someone outside his own main branch (in
+ * another, or on the trunk): the name of his branch, to say why his tools are
+ * not there (version 1.40). Null otherwise.
+ */
+export function outOfBranch(s: State, id: string): string | null {
+  const n = s.graph.nodes.get(id);
+  const v = viewer(s);
+  if ((s.rootAdmin && !s.isSample) || !n || n.external || n.familyRoot || !v || s.guest) return null;
+  const seat = seatOf(s.seats, v);
+  if (!seat || seat.tier === 'platinum' || n.branch === seat.branch) return null;
+  return s.graph.nodes.get(seat.branch!)?.name ?? null;
+}
+
 export function askDelete(id: string) {
   const why = deleteProblem(state, id);
   if (why) return toast(why);
