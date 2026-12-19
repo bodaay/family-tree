@@ -23,7 +23,7 @@ import { restoreBlob, type Kit } from './recovery';
 import { BACKUP_LABEL, DeviceBook, MAX_DEVICES, MAX_WAITING, deviceLabel, deviceProof, realKey, type DeviceInfo, type Invite } from './devices';
 import type { DeviceAct } from './types';
 import { skipBad } from './skipbad';
-import { clearWomen, detailsOf, handOut, isWoman, reachOf, readersOf, sealOps, sealPerson, snapshotAgrees, tokenTitle, type Readership, type Snapshot } from './snapshot';
+import { clearWomen, detailsOf, handOut, isWoman, mayRead, reachOf, readersOf, sealOps, sealPerson, snapshotAgrees, tokenTitle, type Readership, type Snapshot } from './snapshot';
 import { newPersonKey } from '../core/personkeys.ts';
 import { adminPerson, approversFor, hideProblem, hiddenOf, privateBytes, type Hidden, type Met, type Private, type Wrapped } from './hidden';
 import { backupText } from '../core/backupfile.ts';
@@ -623,8 +623,15 @@ function replay(items: Item[], strict: boolean, keys?: Held): Replayed | null {
       continue;
     }
     if (p.type === 'pkeys') {
-      // what the root admin's phone has handed out (others may hand keys they hold, too; they are not counted here)
-      if (epoch && pub === adminPub) for (const [r, v] of Object.entries(p.to)) given.set(r, new Set([...(given.get(r) ?? []), ...v.ids]));
+      // what the root admin's phone has handed out, and what a person's own phone has handed an invite
+      // still waiting for another device of theirs (version 1.42); others may hand keys they hold, too,
+      // but they are not counted here
+      const own = epoch && pub !== adminPub ? devices.get(pub) : undefined;
+      if (epoch)
+        for (const [r, v] of Object.entries(p.to)) {
+          const inv = own ? invites.get(r) : undefined;
+          if (pub === adminPub || (inv && inv.status === 'pending' && inv.person === own)) given.set(r, new Set([...(given.get(r) ?? []), ...v.ids]));
+        }
       continue;
     }
     if (p.type === 'admin') {
@@ -2408,14 +2415,63 @@ export async function addDevice() {
   if (!m || !me || !(await present())) return;
   const saved = savedInvites(m.fid);
   const waiting = state.invites.find(i => i.status === 'pending' && i.person === me && saved[i.key]);
-  if (waiting) return set({ inviteOpen: waiting.key });
+  if (waiting) {
+    await handInvite(waiting.key);
+    return set({ inviteOpen: waiting.key });
+  }
   const mineWaiting = state.invites.filter(i => i.status === 'pending' && i.person === me && i.from).length;
   if (!hasRoom(state, me) || mineWaiting >= MAX_WAITING) return toast(TOO_MANY);
   const k = newDeviceKey();
   saveInvite(m.fid, k.pk, k.sk);
   if (!(await deviceWrite({ kind: 'invite', key: k.pk }, null))) return;
-  if (state.invites.some(i => i.key === k.pk)) set({ inviteOpen: k.pk });
-  else toast(TOO_MANY);
+  if (!state.invites.some(i => i.key === k.pk)) return toast(TOO_MANY);
+  // the link shows once the new device has what this one sees
+  await handInvite(k.pk);
+  set({ inviteOpen: k.pk });
+}
+
+/**
+ * The women's keys this phone holds that its person may read, handed to an
+ * invite of theirs still waiting (version 1.42): the device that joins with it
+ * sees from the start what this one sees, not only once the root admin's phone
+ * next opens and hands them out. Offline, or if it fails, that is still how they come.
+ */
+async function handInvite(key: string) {
+  const b = backend;
+  const me = state.me;
+  if (!(b instanceof RemoteLog) || !me || state.actingAs || !state.online) return;
+  const r = replayOf(b);
+  if (!r?.epoch || r.awaiting) return;
+  const inv = r.invites.find(i => i.key === key);
+  if (!inv || inv.status !== 'pending' || inv.person !== me || !canReceiveKey(key)) return;
+  const rs = readershipOf(r);
+  const got = r.given.get(key);
+  const keyOf = (id: string) => heldKey(id, r.graph.nodes.get(id)?.sealed);
+  const need = [...r.graph.nodes.values()].filter(n => isWoman(n) && n.sealed && !got?.has(n.id) && mayRead(r.graph, rs, me, n.id) && keyOf(n.id)).map(n => n.id);
+  if (!need.length) return;
+  try {
+    await b.append({ type: 'pkeys', to: handOut(keyOf, new Map([[key, new Set(need)]])) });
+    if (backend === b) rebuild();
+  } catch {
+    /* the root admin's phone hands them when it next opens */
+  }
+}
+
+/** Women this phone may read and holds no key for yet, by log (they show as «ابنة» or «امرأة» until their keys come). */
+const awaited = new WeakMap<Item[], { me: string; n: number }>();
+export function keysAwaited(s: State = state): number {
+  const b = backend;
+  const me = s.me;
+  if (!(b instanceof RemoteLog) || !s.sealedEra || s.rootAdmin || s.actingAs || s.isSample || !me) return 0;
+  const was = awaited.get(b.items);
+  if (was?.me === me) return was.n;
+  const r = replayOf(b);
+  if (!r?.epoch) return 0;
+  const rs = readershipOf(r);
+  let n = 0;
+  for (const w of r.graph.nodes.values()) if (isWoman(w) && w.sealed && !s.opened.has(w.id) && mayRead(r.graph, rs, me, w.id)) n++;
+  awaited.set(b.items, { me, n });
+  return n;
 }
 
 export function renameDevice(key: string, label: string) {
@@ -2590,7 +2646,10 @@ export async function moveToApp(): Promise<string | null> {
   if (!m || !me || state.actingAs || !(await present())) return null;
   const was = movingKey(m.fid);
   const saved = savedInvites(m.fid);
-  if (was && saved[was] && state.invites.some(i => i.key === was && i.status === 'pending')) return personalLink(m, saved[was], true);
+  if (was && saved[was] && state.invites.some(i => i.key === was && i.status === 'pending')) {
+    await handInvite(was);
+    return personalLink(m, saved[was], true);
+  }
   const mineWaiting = state.invites.filter(i => i.status === 'pending' && i.person === me && i.from).length;
   if (!hasRoom(state, me) || mineWaiting >= MAX_WAITING) {
     toast(TOO_MANY);
@@ -2603,6 +2662,8 @@ export async function moveToApp(): Promise<string | null> {
     toast(TOO_MANY);
     return null;
   }
+  // the app on the Home Screen opens with what this browser sees (version 1.42)
+  await handInvite(k.pk);
   try {
     localStorage.setItem(MOVING + m.fid, k.pk);
   } catch {

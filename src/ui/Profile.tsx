@@ -5,7 +5,7 @@ import { removeMilk, setMilkCertain } from '../data/milk';
 import { kidsLine, marriageText, marriageVisible } from '../data/marriages';
 import { kin, termFor, degreeText, degreeWord, headline, routes } from '../data/kinship';
 import { Icon } from './icons';
-import { Avatar, CalSeg, PersonRow, SeatBadge, YearText, deadMark, genLabel, lineOf, yearShort } from './common';
+import { Avatar, CalSeg, PersonId, PersonRow, SeatBadge, YearText, deadMark, genLabel, lineOf, yearShort } from './common';
 import { addFor, addSpouseFor } from './Home';
 import { Permissions } from './Permissions';
 import { WhoSees } from './WhoSees';
@@ -501,6 +501,8 @@ export function Profile({ s, id }: { s: State; id: string }) {
           </div>
         </section>
       )}
+      {/* who this is, beyond doubt, when asking about them (version 1.42) */}
+      <PersonId id={id} />
     </div>
   );
 }

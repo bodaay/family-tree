@@ -331,8 +331,15 @@ export function displayName(g: Graph, id: string): string {
   return g.nodes.get(id)!.name;
 }
 
+/**
+ * A new id: the time, a count on this page and four random letters (version
+ * 1.42), so two phones adding someone in the same moment never make the same
+ * one. An id is a person's for good: the log, the tree and «الرقم» on the
+ * profile all use it, and a second record with it would replace the first.
+ */
 let seq = 0;
 export function newId(prefix: string): string {
   seq++;
-  return `${prefix}${Date.now().toString(36)}${seq}`;
+  const rand = [...crypto.getRandomValues(new Uint8Array(4))].map(x => (x % 36).toString(36)).join('');
+  return `${prefix}${Date.now().toString(36)}${seq}${rand}`;
 }

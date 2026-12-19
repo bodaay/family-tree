@@ -112,6 +112,13 @@ Five tabs: الشجرة (the tree), القرابة (relations), الطلبات (
   an open invite stays the root admin's: that row shows closed, with why. Outside
   his branch a note says his tools are for his own. A gold holds the keys of every
   woman of his main branch, handed over by the root admin's phone.
+- **«الرقم», each person's id (version 1.42):** faint at the foot of every
+  profile, and as «رقمك» on أنا; a tap copies it, so a member can say exactly whom
+  a problem is about. The search finds a person by it (with or without `#`), never
+  a woman the phone may not see. It is the id the log uses, the person's for good
+  and nobody else's; new ids end in four random letters, so two phones adding
+  someone in the same millisecond never make the same one (a second record with
+  an id would replace the first).
 
 ## Who gets in
 
@@ -129,7 +136,12 @@ Five tabs: الشجرة (the tree), القرابة (relations), الطلبات (
   «Safari · iPhone»; renamable) with the day it was added, «هذا الجهاز» on the
   current one. «إضافة جهاز» writes a one-time invite for the same person, signed
   by this device, and shows its link and QR code; the new phone joins through it
-  as an added device. A member may remove any of their devices, and, holding no
+  as an added device. Before the link shows, this device hands the invite the
+  women's keys it holds that the person may read (version 1.42), and every
+  phone's replay counts that hand-over, so the new phone sees from the start what
+  this one sees and the root admin's phone does not hand them again (before, it
+  waited for the root admin's phone). A phone still waiting for keys it should
+  hold says how many on أنا. A member may remove any of their devices, and, holding no
   key, all of them at once (this phone included: it then forgets the family). A
   key holder keeps at least one phone: removing the last is refused, here and by
   every phone's replay (hand the key over first, or ask the root admin). Only the
@@ -377,12 +389,19 @@ Two scripts read the family's site (`--api`, or `FT_SITE`, or the `url` in
   marriages in the plain format the family was created from;
 - `scripts/backup-log.ts` keeps `data/family/log.json`, the encrypted log itself,
   entry by entry, from which `scripts/restore-log.ts` can put the family back on a
-  new server.
+  new server;
+- `scripts/inspect-person.ts` (version 1.42) prints what the log says of one
+  person's access, from their «الرقم» (`--id`) or the person whose phone joined last
+  (`--newest`): their seat and view all, each device (how and when it was added, and
+  how many women's keys it should hold and was handed), their invites, and the last
+  entries about their devices. Counts and dates only, never a name or a key, and a
+  device its owner renamed is not shown by name.
 
 ```sh
 node scripts/sync-family.ts                      # the family's site (admin link in data/secrets/invite-live.txt)
 node scripts/sync-family.ts --api http://localhost:8787 --link data/secrets/invite-local.txt --out x.json
 node scripts/backup-log.ts                       # the log, sealed as the server holds it
+node scripts/inspect-person.ts --id p161         # one person's access, from their «الرقم»
 ```
 
 - It only reads: it downloads the encrypted log and opens it with the key in the
@@ -470,10 +489,10 @@ Run both kinds before every release.
   handling (`rotation`), devices, the write check (`writegate`), junk entries,
   kinship, the export's layout and the Node server as a site runs it (`server`).
   Each prints PASS/FAIL lines and exits non-zero on a failure.
-- **Browser tests**: `npm run test:e2e` runs `tests/e2e`, 81 scripts that drive the
+- **Browser tests**: `npm run test:e2e` runs `tests/e2e`, 82 scripts that drive the
   system's Chrome (Puppeteer) as the phones of the root admin, key holders, members
   and guests, each on a fresh local family: three lanes side by side, then two on a
-  family moved to per-person keys. About 40 minutes and 2,610 checks; one line
+  family moved to per-person keys. About 40 minutes and 2,637 checks; one line
   per script, then `ALL PASSED` or the number that failed.
   - `npm run test:e2e -- name [name ...]` runs some; `MOVE=1` runs them on a moved
     family. `CHROME=` points at another Chrome.

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { getState, nameOf, unitOf, canSee, set, type State } from '../data/store';
+import { getState, nameOf, unitOf, canSee, set, toast, type State } from '../data/store';
 import { showYear } from '../data/dates';
 import { marriagesOf, nasab, surname, viaMother } from '../data/graph';
 import { branchColor } from '../tree/render';
@@ -173,6 +173,22 @@ export function Sheet({ children, onClose, title, cls = '' }: { children: Compon
         {children}
       </div>
     </div>
+  );
+}
+
+/**
+ * A person's id, «الرقم» (version 1.42): theirs for good, the same on every phone
+ * and nobody else's, shown faintly. A tap copies it, to give when asking about them.
+ */
+export function PersonId({ id, label = 'الرقم' }: { id: string; label?: string }) {
+  const copy = () => {
+    const done = () => toast('نُسخ الرقم ' + id);
+    navigator.clipboard?.writeText(id).then(done, () => toast(id)) ?? toast(id);
+  };
+  return (
+    <button class="pid" onClick={copy} aria-label={`${label} ${id}، انقر لنسخه`}>
+      {label} <bdi dir="ltr">{id}</bdi>
+    </button>
   );
 }
 

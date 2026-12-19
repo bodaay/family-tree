@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { set, getState, viewer, nameOf, resetDemo, leaveFamily, currentMembership, serverView, logSize, isMinorViewer, type State } from '../data/store';
+import { set, getState, viewer, nameOf, resetDemo, leaveFamily, currentMembership, serverView, logSize, isMinorViewer, keysAwaited, type State } from '../data/store';
 import { Keys } from './Keys';
 import { hasAdmin } from './Admin';
 import { ExportLog } from './Export';
@@ -11,7 +11,7 @@ import { reloadApp } from '../update';
 import { TIER_AR, seatOf } from '../data/governance';
 import type { Seat } from '../data/types';
 import { Icon } from './icons';
-import { ActedFor, Avatar, PersonRow, Seg, SeatBadge } from './common';
+import { ActedFor, Avatar, PersonId, PersonRow, Seg, SeatBadge } from './common';
 
 export function Me({ s }: { s: State }) {
   const g = s.graph;
@@ -54,6 +54,7 @@ export function Me({ s }: { s: State }) {
               </p>
             )}
             {!s.isSample && <ActedFor s={s} id={s.me} />}
+            {!s.isSample && <PersonId id={s.me} label={s.actingAs ? 'الرقم' : 'رقمك'} />}
             {(s.isSample || s.rootAdmin) && (
               <button class="btn small" onClick={() => set({ searchOpen: 'me' })}>
                 تغيير
@@ -79,6 +80,15 @@ export function Me({ s }: { s: State }) {
           </button>
         )}
         {s.seesAll && s.me && <p class="hint">لديك مشاهدة الكل: ترى كل الأسماء في الشجرة.</p>}
+        {(() => {
+          // keys this phone should hold and does not yet: say so, rather than show «ابنة» without a word (version 1.42)
+          const n = keysAwaited(s);
+          return n ? (
+            <div class="warnbox keyswait">
+              {`لم تصل إلى هذا الجهاز بعدُ مفاتيح ${n === 1 ? 'امرأة واحدة' : n === 2 ? 'امرأتين' : `${n} من النساء`} ممن ${n === 1 ? 'تراها' : 'تراهن'}، ${n === 1 ? 'فتظهر' : 'فيظهرن'} «ابنة» أو «امرأة» حتى تصل. تصل حين يُفتح التطبيق على هاتف مشرف العائلة.`}
+            </div>
+          ) : null;
+        })()}
       </section>
       )}
 

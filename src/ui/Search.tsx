@@ -20,8 +20,8 @@ interface Found {
 
 /**
  * Search by name or any alias, or by a name chain ("سامر بن نبيل", "أبو فهد بن
- * سعد"), however the hamza or ta marbuta is written. Hidden women are never
- * matched, by name or alias.
+ * سعد"), however the hamza or ta marbuta is written, or by a person's id
+ * («الرقم»). Hidden women are never matched, by name, alias or id.
  */
 export function Search({ s }: { s: State }) {
   useBack(() => set({ searchOpen: false, pickSeat: null, mergeFor: null }));
@@ -72,9 +72,12 @@ export function Search({ s }: { s: State }) {
         .sort((x, y) => +(s.graph.nodes.get(y.id)!.parent === m.parent) - +(s.graph.nodes.get(x.id)!.parent === m.parent) || x.gen - y.gen || by(x.id) - by(y.id))
         .slice(0, 40);
     }
-    if (!t.length) return [];
-    const found: Found[] = [];
-    for (const e of index) {
+    // a person's id («الرقم», version 1.42), as copied from a profile: that person alone
+    const typed = q.trim().replace(/^#/, '');
+    const byId = typed && index.find(e => e.id === typed && canSee(s, e.id) && e.id !== merging);
+    if (!t.length && !byId) return [];
+    const found: Found[] = byId ? [{ id: byId.id, gen: byId.gen }] : [];
+    for (const e of byId ? [] : index) {
       if (!canSee(s, e.id) || e.id === merging) continue;
       const hit = e.chains.find(c => matchWords(c.words, t));
       if (hit) found.push({ id: e.id, gen: e.gen, alias: hit.alias });

@@ -51,7 +51,7 @@ LANE_C=(
   namesake ladder fcard counts minors scan genspan tabs tap3d kidslink kin-far milk gold-branch
 )
 LANE_M1=(years widen hidden selfapprove decide kinname rekey-flow writegate-check+ mar-review-privacy int-old-invites milk writegate-check+)
-LANE_M2=(asks multidev-add writegate-check+ merge-perm-device death inlaws mar-admin alias-review-privacy perm-profile act-as gold-branch)
+LANE_M2=(asks multidev-add writegate-check+ merge-perm-device death inlaws mar-admin alias-review-privacy perm-profile act-as gold-branch newphone-keys)
 
 # the family the tests were written against
 cp $FIXTURE $TMP/family.json || exit 1
