@@ -43,6 +43,8 @@ export interface Snapshot {
   keys: Record<string, { ids: string[]; b: Bundle }>;
   /** Women whose details are seen wider than the family's rule (version 1.29). */
   own?: [string, Own][];
+  /** «الرقم»: each person's number, so a later move keeps them (version 1.43; the move of 2 November 2026 has none). */
+  numbers?: Record<string, number>;
 }
 
 /** A woman of the tree or from outside (the family's anchor is not one). */

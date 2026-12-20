@@ -112,13 +112,17 @@ Five tabs: الشجرة (the tree), القرابة (relations), الطلبات (
   an open invite stays the root admin's: that row shows closed, with why. Outside
   his branch a note says his tools are for his own. A gold holds the keys of every
   woman of his main branch, handed over by the root admin's phone.
-- **«الرقم», each person's id (version 1.42):** faint at the foot of every
-  profile, and as «رقمك» on أنا; a tap copies it, so a member can say exactly whom
-  a problem is about. The search finds a person by it (with or without `#`), never
-  a woman the phone may not see. It is the id the log uses, the person's for good
-  and nobody else's; new ids end in four random letters, so two phones adding
-  someone in the same millisecond never make the same one (a second record with
-  an id would replace the first).
+- **«الرقم», each person's short number (versions 1.42, 1.43):** faint under the
+  name on every profile, and as «رقمك» on أنا; a tap copies it, so a member can say
+  exactly whom a problem is about. The chart's people keep their own (`p12`), everyone
+  else has the next number after the highest, in the order they came into the tree
+  (never given again), and the root admin's own place is `p00`, in the key's gold.
+  Every phone's replay works the numbers out the same way, so nothing is written
+  for them (a later move's snapshot carries them). The search finds a person by
+  number or id (with or without `#`), never a woman the phone may not see.
+  Underneath, the log's ids stay; new ones end in four random letters, so two
+  phones adding someone in the same millisecond never make the same one (a second
+  record with an id would replace the first).
 
 ## Who gets in
 
@@ -391,8 +395,8 @@ Two scripts read the family's site (`--api`, or `FT_SITE`, or the `url` in
   entry by entry, from which `scripts/restore-log.ts` can put the family back on a
   new server;
 - `scripts/inspect-person.ts` (version 1.42) prints what the log says of one
-  person's access, from their «الرقم» (`--id`) or the person whose phone joined last
-  (`--newest`): their seat and view all, each device (how and when it was added, and
+  person's access, from their «الرقم» or id (`--id`) or the person whose phone joined
+  last (`--newest`); `--numbers` checks how the numbers stand: their seat and view all, each device (how and when it was added, and
   how many women's keys it should hold and was handed), their invites, and the last
   entries about their devices. Counts and dates only, never a name or a key, and a
   device its owner renamed is not shown by name.
@@ -492,7 +496,7 @@ Run both kinds before every release.
 - **Browser tests**: `npm run test:e2e` runs `tests/e2e`, 82 scripts that drive the
   system's Chrome (Puppeteer) as the phones of the root admin, key holders, members
   and guests, each on a fresh local family: three lanes side by side, then two on a
-  family moved to per-person keys. About 40 minutes and 2,637 checks; one line
+  family moved to per-person keys. About 40 minutes and 2,644 checks; one line
   per script, then `ALL PASSED` or the number that failed.
   - `npm run test:e2e -- name [name ...]` runs some; `MOVE=1` runs them on a moved
     family. `CHROME=` points at another Chrome.

@@ -54,7 +54,7 @@ export function Me({ s }: { s: State }) {
               </p>
             )}
             {!s.isSample && <ActedFor s={s} id={s.me} />}
-            {!s.isSample && <PersonId id={s.me} label={s.actingAs ? 'الرقم' : 'رقمك'} />}
+            {!s.isSample && <PersonId s={s} id={s.me} label={s.actingAs ? 'الرقم' : 'رقمك'} />}
             {(s.isSample || s.rootAdmin) && (
               <button class="btn small" onClick={() => set({ searchOpen: 'me' })}>
                 تغيير

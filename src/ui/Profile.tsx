@@ -105,6 +105,8 @@ export function Profile({ s, id }: { s: State; id: string }) {
           )}
           {n.uncertain && <span class="tag warn">الارتباط بالأب غير مؤكد</span>}
         </div>
+        {/* who this is, beyond doubt, when asking about them: seen as the profile opens (versions 1.42, 1.43) */}
+        <PersonId s={s} id={id} />
       </div>
 
       <section>
@@ -501,8 +503,6 @@ export function Profile({ s, id }: { s: State; id: string }) {
           </div>
         </section>
       )}
-      {/* who this is, beyond doubt, when asking about them (version 1.42) */}
-      <PersonId id={id} />
     </div>
   );
 }

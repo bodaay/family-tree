@@ -243,6 +243,7 @@ function snapshot(x: unknown): boolean {
     num(x.keyVersion) &&
     strings(x.cancelled) &&
     handed(x.keys) &&
-    (x.own === undefined || list(x.own, y => Array.isArray(y) && y.length === 2 && str(y[0]) && own(y[1])))
+    (x.own === undefined || list(x.own, y => Array.isArray(y) && y.length === 2 && str(y[0]) && own(y[1]))) &&
+    (x.numbers === undefined || (isObj(x.numbers) && safeKeys(x.numbers) && Object.values(x.numbers).every(k => num(k) && Number.isInteger(k) && (k as number) >= 0)))
   );
 }

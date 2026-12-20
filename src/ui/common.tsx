@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { getState, nameOf, unitOf, canSee, set, toast, type State } from '../data/store';
+import { getState, nameOf, unitOf, canSee, set, toast, numberOf, type State } from '../data/store';
 import { showYear } from '../data/dates';
 import { marriagesOf, nasab, surname, viaMother } from '../data/graph';
 import { branchColor } from '../tree/render';
@@ -177,17 +177,20 @@ export function Sheet({ children, onClose, title, cls = '' }: { children: Compon
 }
 
 /**
- * A person's id, «الرقم» (version 1.42): theirs for good, the same on every phone
- * and nobody else's, shown faintly. A tap copies it, to give when asking about them.
+ * «الرقم», a person's number (versions 1.42, 1.43): short, theirs for good, the same
+ * on every phone and nobody else's («p00» for the root admin's own place), shown
+ * faintly under the name on their profile and as «رقمك» on أنا. A tap copies it,
+ * to give when asking about them.
  */
-export function PersonId({ id, label = 'الرقم' }: { id: string; label?: string }) {
+export function PersonId({ s, id, label = 'الرقم' }: { s: State; id: string; label?: string }) {
+  const no = numberOf(s, id);
   const copy = () => {
-    const done = () => toast('نُسخ الرقم ' + id);
-    navigator.clipboard?.writeText(id).then(done, () => toast(id)) ?? toast(id);
+    const done = () => toast('نُسخ الرقم ' + no);
+    navigator.clipboard?.writeText(no).then(done, () => toast(no)) ?? toast(no);
   };
   return (
-    <button class="pid" onClick={copy} aria-label={`${label} ${id}، انقر لنسخه`}>
-      {label} <bdi dir="ltr">{id}</bdi>
+    <button class={'pid' + (no === 'p00' ? ' king' : '')} onClick={copy} aria-label={`${label} ${no}، انقر لنسخه`}>
+      {label} <bdi dir="ltr">{no}</bdi>
     </button>
   );
 }

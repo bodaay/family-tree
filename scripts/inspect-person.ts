@@ -1,7 +1,9 @@
-// What the family's log says about one person's access, from «الرقم» (their id,
-// shown on their profile since version 1.42), or the person whose phone joined last:
+// What the family's log says about one person's access, from «الرقم» (their number,
+// shown under their name since version 1.43, p00 for the root admin; or their id as
+// the log holds it), or the person whose phone joined last:
 //   node scripts/inspect-person.ts --id p161
 //   node scripts/inspect-person.ts --newest
+//   node scripts/inspect-person.ts --numbers        only how the numbers stand (counts)
 //   node scripts/inspect-person.ts --id p161 --api http://localhost:8787 --link data/secrets/invite-local.txt
 // It only reads, as sync-family.ts does: it downloads the encrypted log and opens
 // it with the root admin's link (read inside this script, never printed); any
@@ -20,11 +22,12 @@ const { values } = parseArgs({
   options: {
     id: { type: 'string' },
     newest: { type: 'boolean', default: false },
+    numbers: { type: 'boolean', default: false },
     api: { type: 'string', ...(siteUrl() ? { default: siteUrl() } : {}) },
     link: { type: 'string' },
   },
 });
-if (!values.id && !values.newest) throw new Error('which person? --id <their «الرقم»>, or --newest');
+if (!values.id && !values.newest && !values.numbers) throw new Error('which person? --id <their «الرقم»>, or --newest (or --numbers)');
 const api = needSite(values.api);
 const local = /^http:\/\/(localhost|127\.)/.test(api);
 const linkFile = path.resolve(values.link ?? `data/secrets/invite-${local ? 'local' : 'live'}.txt`);
@@ -73,14 +76,30 @@ if (!r) await fail('the log did not replay');
 type Info = { key: string; person: string; at: number; via: string; label: string | null; backup?: boolean };
 type Inv = { key: string; person: string; at: number; status: string; device?: string; from?: string };
 const info = r.deviceInfo as Map<string, Info>;
-let id = values.id?.trim().replace(/^#/, '') ?? '';
+const st = store.getState();
+if (values.numbers) {
+  // how the numbers stand: every number once, the chart's own kept, the others above the highest
+  const ids = [...st.graph.nodes.keys()] as string[];
+  const shown = ids.map(x => store.numberOf(st, x) as string);
+  const own = ids.filter(x => /^p\d+$/.test(x));
+  const top = Math.max(...own.map(x => +x.slice(1)));
+  const others = ids.filter(x => !/^p\d+$/.test(x) && x !== st.adminPerson);
+  const nums = others.map(x => +store.numberOf(st, x).slice(1));
+  console.log(`people ${ids.length} · numbers shown ${new Set(shown).size} (each once: ${new Set(shown).size === ids.length})`);
+  console.log(`the chart's own kept: ${own.filter(x => x !== st.adminPerson).every(x => store.numberOf(st, x) === x)} (${own.length}, up to p${top})`);
+  console.log(`the others: ${others.length}, p${Math.min(...nums)}–p${Math.max(...nums)}, all above p${top}: ${nums.every(k => k > top)}`);
+  console.log(`the root admin's own place: ${st.adminPerson ? store.numberOf(st, st.adminPerson) : 'none linked'}`);
+  await vite.close();
+  process.exit(0);
+}
+let id = values.id ? (store.byNumber(st, values.id) ?? values.id.trim().replace(/^#/, '')) : '';
 if (values.newest) {
   const last = [...info.values()].sort((a, b) => b.at - a.at)[0];
   if (!last) await fail('no device has joined');
   id = last.person;
 }
 const n = r.graph.nodes.get(id);
-if (!n) await fail(`no one with the id ${id} in the tree (removed, merged into another, or mistyped)`);
+if (!n) await fail(`no one with the number or id ${values.id ?? id} in the tree (removed, merged into another, or mistyped)`);
 
 const day = (t?: number) => (t ? new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '-');
 const seat = (r.seats as { holder: string; tier: string }[]).find(x => x.holder === id);
@@ -94,7 +113,7 @@ const keys = (k: string) => {
   return ` · women's keys: should hold ${w}, handed ${got?.size ?? 0}${missing ? `, MISSING ${missing}` : ''}`;
 };
 
-console.log(`person ${id}${values.newest ? ' (whose phone joined last)' : ''}`);
+console.log(`person ${store.numberOf(st, id)} (id ${id})${values.newest ? ' (whose phone joined last)' : ''}`);
 console.log(`  ${n.sex === 'f' ? 'woman' : 'man'}${n.external ? ', from outside the family' : ''}${n.dead ? ', departed' : ''}${n.familyRoot ? ', the family root' : ''}`);
 console.log(`  key seat: ${seat ? seat.tier : 'none'} · view all: ${r.viewAll.has(id) ? 'yes' : 'no'} · the root admin's own place: ${r.adminPerson === id ? 'yes' : 'no'}`);
 if (r.epoch) console.log(`  per-person keys since ${day(r.epoch.at)} · women sealed: ${women.length}`);

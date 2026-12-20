@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { set, canSee, nameOf, unitOf, appoint, linkSelf, createInvite, setViewAll, movePerson, moveChange, howSaved, widen, type State } from '../data/store';
+import { set, canSee, nameOf, unitOf, appoint, linkSelf, createInvite, setViewAll, movePerson, moveChange, howSaved, widen, byNumber, type State } from '../data/store';
 import { seatOf, seatProblem, TIER_AR } from '../data/governance';
 import { nasab } from '../data/graph';
 import { aliasesOf, keysOf, matchWords, nameWords, searchChains } from '../data/names';
@@ -72,9 +72,9 @@ export function Search({ s }: { s: State }) {
         .sort((x, y) => +(s.graph.nodes.get(y.id)!.parent === m.parent) - +(s.graph.nodes.get(x.id)!.parent === m.parent) || x.gen - y.gen || by(x.id) - by(y.id))
         .slice(0, 40);
     }
-    // a person's id («الرقم», version 1.42), as copied from a profile: that person alone
-    const typed = q.trim().replace(/^#/, '');
-    const byId = typed && index.find(e => e.id === typed && canSee(s, e.id) && e.id !== merging);
+    // a person's number («الرقم», versions 1.42, 1.43), as copied from a profile, or an id as the log holds it: that person alone
+    const named = byNumber(s, q);
+    const byId = named ? index.find(e => e.id === named && canSee(s, e.id) && e.id !== merging) : undefined;
     if (!t.length && !byId) return [];
     const found: Found[] = byId ? [{ id: byId.id, gen: byId.gen }] : [];
     for (const e of byId ? [] : index) {
@@ -92,7 +92,7 @@ export function Search({ s }: { s: State }) {
       .filter(e => mode !== 'milk' || !s.milkFor || !milkRecordProblem(s.graph, s.milkFor, e.id, null))
       .sort((x, y) => x.gen - y.gen || by(x.id) - by(y.id))
       .slice(0, 60);
-  }, [q, index, s.settings.privacy, s.persona, s.me, mode, seat, s.seats, merging, spouseOf, s.milkFor]);
+  }, [q, index, s.settings.privacy, s.persona, s.me, mode, seat, s.seats, merging, spouseOf, s.milkFor, s.numbers, s.adminPerson]);
   // the alias that matched first, then the others
   const aka = (r: Found) => {
     const list = aliasesOf(s.graph.nodes.get(r.id));

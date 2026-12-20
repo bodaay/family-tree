@@ -88,6 +88,8 @@ export interface State extends Prefs {
   hidden: Hidden[];
   /** The root admin's own place in the tree, if their phone is linked to one. */
   adminPerson: string | null;
+  /** «الرقم»: each person's number, as every phone's replay works it out (version 1.43); see numberOf. */
+  numbers: Map<string, number>;
   /** The charts exported (src/export), each with its code and whether it was allowed. */
   exports: ExportRec[];
   /** The export sheet: whom the chart is of, and which way. */
@@ -258,6 +260,7 @@ let state: State = {
   sealedEra: false,
   hidden: [],
   adminPerson: null,
+  numbers: new Map(),
   exports: [],
   exportFor: null,
   actingAs: null,
@@ -428,6 +431,8 @@ interface Replayed {
   hidden: Hidden[];
   /** The root admin's own place in the tree, if their phone is linked to one. */
   adminPerson: string | null;
+  /** Each person's number (version 1.43), anyone ever in the tree since the family's start or the move's cut. */
+  numbers: Map<string, number>;
   /** The charts exported, in the log's order (src/export). */
   exports: ExportRec[];
   /** How often the root admin acted as each member, and when last (design document 1.38). */
@@ -459,6 +464,22 @@ function replay(items: Item[], strict: boolean, keys?: Held): Replayed | null {
   const book = new DeviceBook(k => k === adminPub || guests.has(k) || guestDevices.has(k));
   const { invites, owner: devices } = book;
   const viewAll = new Set<string>();
+  // «الرقم» (version 1.43): worked out here the same way on every phone, never written. The chart's
+  // own number for its people (p12 is 12), and for everyone else the next one after the highest, in
+  // the order they come into the tree; kept through a removal, and never given to anyone else
+  const numbers = new Map<string, number>();
+  let top = -1;
+  const numberNew = () => {
+    const taken = new Set(numbers.values());
+    for (const id of graph!.nodes.keys()) {
+      const m = numbers.has(id) ? null : /^p(\d{1,6})$/.exec(id);
+      if (!m || taken.has(+m[1])) continue;
+      numbers.set(id, +m[1]);
+      taken.add(+m[1]);
+      top = Math.max(top, +m[1]);
+    }
+    for (const id of graph!.nodes.keys()) if (!numbers.has(id)) numbers.set(id, ++top);
+  };
   let reach: number | null = 3;
   let reachSet: ReachSet | null = null;
   let asks: number | null = null;
@@ -474,6 +495,7 @@ function replay(items: Item[], strict: boolean, keys?: Held): Replayed | null {
   };
   const refresh = () => {
     graph = buildGraph(applyTxs(base!, txs), mains);
+    numberNew();
     seats = validSeats(graph, seats);
     txs.forEach(closeIfGone);
   };
@@ -592,6 +614,14 @@ function replay(items: Item[], strict: boolean, keys?: Held): Replayed | null {
       epoch = { at };
       cancelled = sn.cancelled;
       own = new Map(sn.own ?? []);
+      // the numbers start again from the snapshot (a phone that joined after the cut never read the log
+      // before it): those it carries (a later move's), the rest in the snapshot's order
+      numbers.clear();
+      top = -1;
+      for (const [id, k] of Object.entries(sn.numbers ?? {})) {
+        numbers.set(id, k);
+        top = Math.max(top, k);
+      }
       awaiting = false;
       refresh();
       continue;
@@ -831,6 +861,7 @@ function replay(items: Item[], strict: boolean, keys?: Held): Replayed | null {
     epoch, before, given, awaiting, mains: mains ?? null, keyVersion: chain.version, epochCheck, cancelled, own,
     hidden: hiddenOf(met, graph, new Set([...base.marriages.map(m => m.id), ...txs.flatMap(t => (t.status === 'approved' ? t.ops.flatMap(o => (o.op === 'addMarriage' ? [o.marriage.id] : [])) : []))])),
     adminPerson: adminPerson(book.info.values()),
+    numbers,
     exports,
     acted,
   };
@@ -973,6 +1004,7 @@ function rebuild(opened = false) {
   // what the root admin's phone opened as itself (hidden marriages) is never shown as another member's
   patch.hidden = acting ? [] : r.hidden;
   patch.adminPerson = r.adminPerson;
+  patch.numbers = r.numbers;
   patch.exports = r.exports;
   if (r.epoch && backend instanceof RemoteLog) Object.assign(patch, decorate(r.graph, backend.pkeys, r.hidden));
   set(patch);
@@ -1193,6 +1225,31 @@ addEventListener('online', () => void sync());
 setInterval(() => {
   if (!document.hidden) void sync();
 }, 3000);
+
+// ---- «الرقم»: each person's number (version 1.43)
+
+/** The root admin's own place: «p00», whoever it is in the tree. */
+export const KING = 'p00';
+
+/** A person's number as shown: «p12» (the chart's own, or the next free one), «p00» for the root admin's own place. */
+export function numberOf(s: State, id: string): string {
+  if (id === s.adminPerson && !s.isSample) return KING;
+  const k = s.numbers.get(id);
+  return k === undefined ? id : 'p' + k;
+}
+
+/** Whom a typed number names («p12», «#p12», «P00»), or an id as the log holds it. */
+export function byNumber(s: State, typed: string): string | null {
+  const t = typed.trim().replace(/^#/, '');
+  if (!t) return null;
+  if (s.graph.nodes.has(t)) return t;
+  const low = t.toLowerCase();
+  if (low === KING) return s.adminPerson && !s.isSample && s.graph.nodes.has(s.adminPerson) ? s.adminPerson : null;
+  const m = /^p(\d{1,6})$/.exec(low);
+  if (!m) return null;
+  for (const [id, k] of s.numbers) if (k === +m[1] && s.graph.nodes.has(id) && numberOf(s, id) === low) return id;
+  return null;
+}
 
 // ---- who is looking, and what they may see
 
@@ -1748,6 +1805,8 @@ function buildSnapshot(r: Replayed, cancelled: string[] = []): Snapshot {
     asks: r.asks,
     asksSet: r.asksSet,
     holders: r.readers,
+    // «الرقم» goes on as it was (version 1.43)
+    numbers: Object.fromEntries(r.numbers),
     // the version the cut makes: one after this (already counted once the cut is in the log)
     keyVersion: r.awaiting ? r.keyVersion : r.keyVersion + 1,
     cancelled,

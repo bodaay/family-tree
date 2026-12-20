@@ -12,8 +12,12 @@
 //   a woman's id finds nothing there. When the root admin's phone opens again it
 //   hands them, the phone opens them all and the note goes. It hands nothing again
 //   to the phone that already had them from B's own.
-// - «الرقم»: on a profile, faint, the person's id; a tap copies it. أنا: «رقمك».
-//   The search finds a person by id (with or without #), and only that person.
+// - «الرقم» (version 1.43): each person's short number, under the name on a profile,
+//   faint, seen as it opens; a tap copies it. أنا: «رقمك»; the root admin's «رقمك p00»,
+//   in gold. The chart's people keep their own (p12), the others the next after the
+//   highest, as they come into the tree (a son the root admin adds: the next one, on
+//   B's phone too); every number once, the same on every phone. The search finds a
+//   person by number (with or without #, p00 too) or id, and only that person.
 //   New ids end in random letters, so two phones never make the same one.
 import {
   C$, K$, check, run, wait, until, phone, click, tab, ready, invite, rootAdmin, keysOf, forge, fetchLog, closeApp, reopen, meId, addDeviceLink, shot, base, fid,
@@ -27,6 +31,7 @@ const holds = p => st(p, m => {
   const sealed = [...s.graph.nodes.values()].filter(n => n.sex === 'f' && n.sealed).length;
   return { era: s.sealedEra, sealed, opened: s.opened.size, seesAll: s.seesAll, awaited: m.keysAwaited(s) };
 });
+const num = (p, id) => st(p, (m, id) => m.numberOf(m.getState(), id), id);
 const note = p => p.evaluate(() => document.querySelector('.page.me .warnbox.keyswait')?.innerText.replace(/\s+/g, ' ') ?? '');
 
 await run(async () => {
@@ -45,6 +50,20 @@ await run(async () => {
   check(!!(await until(async () => { const h = await holds(B1); return h.seesAll && h.opened === h.sealed; }, 30000)), 'given view all, his phone opens every woman', JSON.stringify(await holds(B1)));
   await tab(B1, 'أنا');
   check((await note(B1)) === '', 'nothing waiting on his phone');
+
+  // ---- the root admin's أنا: «رقمك p00», in the key's gold
+  await tab(A, 'أنا');
+  const king = await A.evaluate(() => { const e = document.querySelector('.page.me .card .pid'); return e ? { text: e.innerText.replace(/\s+/g, ' ').trim(), king: e.classList.contains('king') } : null; });
+  check(king?.text === 'رقمك p00' && king.king, 'the root admin\'s أنا: «رقمك p00», in gold', JSON.stringify(king));
+  await shot(A, 'newphone-king');
+  // a son the root admin adds: the next number, the same on B's phone
+  const top0 = await st(A, m => Math.max(...[...m.getState().numbers.values()]));
+  const kid = 'ابن' + String(Date.now()).slice(-5).split('').map(d => 'ابتثجحخدذر'[+d]).join('');
+  await st(A, (m, a) => m.addChildTx(a.bId, { name: a.kid, sex: 'm' }, true), { bId, kid });
+  const kidId = await (async () => { for (let i = 0; i < 30; i++) { const x = await st(A, (m, n) => [...m.getState().graph.nodes.values()].find(p => p.name === n)?.id, kid); if (x) return x; await wait(500); } return null; })();
+  const kidNo = kidId && (await num(A, kidId));
+  check(!!kidId && kidNo === 'p' + (top0 + 1), 'a son added gets the next number', `${kidNo} after p${top0}`);
+  check(!!(await until(async () => (await num(B1, kidId)) === kidNo)), 'and B\'s phone gives him the same');
 
   // ---- the root admin's phone closes; B adds a phone himself
   const ctxA = await closeApp(A);
@@ -66,17 +85,21 @@ await run(async () => {
 
   // ---- «رقمك» on أنا, «الرقم» on a profile
   const myId = await B2.evaluate(() => document.querySelector('.page.me .card .pid')?.innerText.replace(/\s+/g, ' ').trim() ?? '');
-  check(myId === `رقمك ${bId}`, 'أنا shows «رقمك» and his id', myId);
+  const bNo = await num(B2, bId);
+  check(/^p\d+$/.test(bNo) && myId === `رقمك ${bNo}`, 'أنا shows «رقمك» and his number', myId);
   await shot(B2, 'newphone-me');
   const woman = await st(B2, m => [...m.getState().graph.nodes.values()].find(n => n.sex === 'f' && n.sealed && !n.external)?.id);
+  const wNo = await num(B2, woman);
   await st(B2, (m, id) => m.set({ profile: id }), woman);
   await wait(900);
-  const pid = await B2.evaluate(() => { const e = document.querySelector('.page.profile .pid'); return e ? { text: e.innerText.replace(/\s+/g, ' ').trim(), op: +getComputedStyle(e).opacity, last: e === e.parentElement.lastElementChild } : null; });
-  check(!!pid && pid.text === `الرقم ${woman}` && pid.op < 1 && pid.last, 'a profile ends with «الرقم» and the id, faint', JSON.stringify(pid));
+  // under the name, seen as the profile opens, without scrolling (version 1.43)
+  const pid = await B2.evaluate(() => { const e = document.querySelector('.page.profile .pc .pid'); if (!e) return null; const r = e.getBoundingClientRect(); const bar = document.querySelector('nav.tabs')?.getBoundingClientRect().top ?? innerHeight; return { text: e.innerText.replace(/\s+/g, ' ').trim(), op: +getComputedStyle(e).opacity, seen: r.top > 0 && r.bottom < bar, under: !!e.parentElement.querySelector('h1') }; });
+  check(!!pid && pid.text === `الرقم ${wNo}` && pid.op < 1 && pid.seen && pid.under, 'a profile shows «الرقم» and the number faintly under the name, as it opens', JSON.stringify(pid));
+  check((await B2.evaluate(() => document.querySelectorAll('.page.profile .pid').length)) === 1, 'once on the profile');
   await shot(B2, 'newphone-profile-id');
   await B2.evaluate(() => { window.__copied = null; document.querySelector('.page.profile .pid').click(); });
   await wait(500);
-  check((await B2.evaluate(() => window.__copied)) === woman, 'a tap copies the id');
+  check((await B2.evaluate(() => window.__copied)) === wNo, 'a tap copies the number');
   check((await B2.evaluate(() => document.querySelector('.toast')?.innerText ?? '')).includes('نُسخ الرقم'), 'and says it was copied');
   await st(B2, m => m.set({ profile: null }));
 
@@ -92,7 +115,29 @@ await run(async () => {
     return rows;
   };
   const man = await st(B2, m => { const s = m.getState(); return [...s.graph.nodes.values()].find(n => n.sex === 'm' && !n.external && !n.familyRoot && n.id !== s.me)?.id; });
-  check((await find(B2, man)) === 1 && (await find(B2, '#' + man)) === 1 && (await find(B2, woman)) === 1, 'the search finds a person by id, with or without #, and only that one');
+  const mNo = await num(B2, man);
+  check((await find(B2, mNo)) === 1 && (await find(B2, '#' + mNo)) === 1 && (await find(B2, wNo)) === 1 && (await find(B2, man)) === 1, 'the search finds a person by number, with or without #, and by id, and only that one');
+  check((await find(B2, 'p00')) === 1 && (await find(B2, 'P00')) === 1, 'p00 finds the root admin\'s own place');
+
+  // ---- the numbers: the chart's own, the next after the highest for the others, p00 the root admin's place
+  const rules = await st(B2, m => {
+    const s = m.getState();
+    const ids = [...s.graph.nodes.keys()];
+    const shown = ids.map(id => m.numberOf(s, id));
+    const own = ids.filter(id => /^p\d+$/.test(id));
+    const top = Math.max(...own.map(id => +id.slice(1)));
+    const others = ids.filter(id => !/^p\d+$/.test(id) && id !== s.adminPerson);
+    return {
+      unique: new Set(shown).size === ids.length,
+      own: own.filter(id => id !== s.adminPerson).every(id => m.numberOf(s, id) === id),
+      above: others.every(id => +m.numberOf(s, id).slice(1) > top),
+      king: m.numberOf(s, s.adminPerson) === 'p00' && shown.filter(x => x === 'p00').length === 1,
+      others: others.length,
+    };
+  });
+  check(rules.unique && rules.own && rules.above && rules.king, 'every number shown once: the chart\'s own, the others above the highest, p00 the root admin\'s place', JSON.stringify(rules));
+  const same = await st(B1, m => { const s = m.getState(); return [...s.graph.nodes.keys()].map(id => id + '=' + m.numberOf(s, id)).join(); });
+  check(same === (await st(B2, m => { const s = m.getState(); return [...s.graph.nodes.keys()].map(id => id + '=' + m.numberOf(s, id)).join(); })), 'both phones give everyone the same number');
 
   // ---- new ids end in random letters
   const ids = await mod(B2, '/src/data/graph.ts', m => [m.newId('n'), m.newId('n')]);
@@ -112,7 +157,7 @@ await run(async () => {
   const said = await note(B3);
   check(said.includes(`${h3.sealed} من النساء`) && said.includes('مشرف العائلة'), 'أنا says how many are on the way, and that they come from the root admin\'s phone', said);
   await shot(B3, 'newphone-waiting');
-  check((await find(B3, woman)) === 0, 'a woman it cannot open is not found by her id');
+  check((await find(B3, wNo)) === 0 && (await find(B3, woman)) === 0, 'a woman it cannot open is not found by her number or id');
 
   // ---- the root admin's phone opens again: it hands them, once
   const A2 = await reopen(ctxA, 'A');

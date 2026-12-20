@@ -33,6 +33,10 @@ input { font: inherit; color: inherit; }
 .pid { display: block; margin: 22px auto 6px; padding: 6px 10px; background: none; border: 0; color: var(--mut); opacity: 0.6; font: inherit; font-size: 12px; cursor: pointer; }
 .pid bdi { font-family: ui-monospace, Menlo, monospace; letter-spacing: 0.02em; }
 .card .pid { margin: 6px 0 2px; padding: 2px 0; }
+.pc .pid { margin: 6px auto 0; padding: 4px 10px; }
+/* p00, the root admin's own place: the key's gold */
+.pid.king { opacity: 0.9; }
+.pid.king bdi { color: #e8b64a; font-weight: 600; }
 .link { color: var(--acc2); font-size: 14px; font-weight: 500; }
 svg.i { flex: none; }
 
